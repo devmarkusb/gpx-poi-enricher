@@ -56,22 +56,61 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   android-play:
-    name: Trigger Android Play release
+    name: Build and publish Android
     needs: version
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: write
     steps:
-      - name: Dispatch Android Play workflow
+      - name: Dispatch Android release and wait for result
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
         run: |
+          set -euo pipefail
+
+          previous_run_id=$(gh run list \
+            --repo "$REPOSITORY" \
+            --workflow android-play.yml \
+            --branch "$RELEASE_TAG" \
+            --event workflow_dispatch \
+            --json databaseId \
+            --jq '.[0].databaseId // empty')
+
           gh workflow run android-play.yml \
-            --repo "${{ github.repository }}" \
-            --ref "${{ needs.version.outputs.release_tag }}" \
+            --repo "$REPOSITORY" \
+            --ref "$RELEASE_TAG" \
             -f track=internal \
-            -f upload_store_listing=false
+            -f upload_store_listing=false \
+            -f require_play_upload=true
+
+          android_run_id=""
+          for attempt in $(seq 1 24); do
+            latest_run_id=$(gh run list \
+              --repo "$REPOSITORY" \
+              --workflow android-play.yml \
+              --branch "$RELEASE_TAG" \
+              --event workflow_dispatch \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty')
+            if [ -n "$latest_run_id" ] && [ "$latest_run_id" != "$previous_run_id" ]; then
+              android_run_id="$latest_run_id"
+              break
+            fi
+            sleep 5
+          done
+
+          if [ -z "$android_run_id" ]; then
+            echo "::error::Android release workflow was dispatched but no run appeared."
+            exit 1
+          fi
+
+          gh run watch "$android_run_id" \
+            --repo "$REPOSITORY" \
+            --exit-status
 
   publish:
     name: Publish to PyPI

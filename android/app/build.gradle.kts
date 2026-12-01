@@ -156,10 +156,7 @@ chaquopy {
         buildPython(py ?: "python3.13")
         version = "3.13"
         pip {
-            install("requests>=2.28")
-            install("gpxpy>=1.6")
-            install("PyYAML>=6.0")
-            install("babel")
+            install("-r", "requirements.txt")
         }
     }
     sourceSets {

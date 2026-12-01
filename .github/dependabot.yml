@@ -14,3 +14,13 @@ updates:
     directory: /android
     schedule:
       interval: weekly
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /android/app
+    schedule:
+      interval: weekly

@@ -27,6 +27,9 @@ jobs:
       - name: Audit locked dependencies
         run: uv audit --locked --preview-features audit
 
+      - name: Audit Android Python dependencies
+        run: uvx --from pip-audit pip-audit -r android/app/requirements.txt
+
   test:
     name: "Test (Python ${{ matrix.python-version }})"
     runs-on: ubuntu-latest
@@ -106,3 +109,38 @@ jobs:
             && [ -n "${PUSH_BEFORE:-}" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
             validate_range "$PUSH_BEFORE" "$PUSH_AFTER"
           fi
+
+  android:
+    name: Android build and Fastlane dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python 3.13 (Chaquopy buildPython)
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up Ruby and install Fastlane dependencies
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler: "2.5.23"
+          bundler-cache: true
+          working-directory: android
+
+      - name: Validate Fastlane installation
+        working-directory: android
+        run: bundle exec fastlane --version
+
+      - name: Gradle assembleDebug
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
