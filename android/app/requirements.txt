@@ -1,0 +1,4 @@
+requests==2.34.2
+gpxpy==1.6.2
+PyYAML==6.0.4
+Babel==2.19.0

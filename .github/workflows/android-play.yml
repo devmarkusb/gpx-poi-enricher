@@ -1,7 +1,9 @@
 name: Android Play release
 
 # Builds a signed release AAB (Google Play default) and APK, attaches them to the GitHub
-# release for tag v*, and optionally uploads to Play Console when PLAY_SERVICE_ACCOUNT_JSON is set.
+# release for a version tag, and optionally uploads to Play Console when PLAY_SERVICE_ACCOUNT_JSON
+# is set. The Release workflow dispatches this after creating each semantic-release tag; manual
+# workflow_dispatch runs are also available.
 #
 # Required GitHub secrets for signed builds (skipped when workflow_dispatch + metadata_only):
 #   ANDROID_KEYSTORE_BASE64   — base64 of the upload keystore .jks
@@ -20,9 +22,6 @@ name: Android Play release
 # only — no keystore. Does not upload an AAB, so no version bump is required.
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       track:
@@ -42,6 +41,11 @@ on:
         type: boolean
       metadata_only:
         description: Listing/screenshots only — no build, no AAB (no version bump needed)
+        required: false
+        default: false
+        type: boolean
+      require_play_upload:
+        description: Fail if PLAY_SERVICE_ACCOUNT_JSON is missing instead of silently skipping upload
         required: false
         default: false
         type: boolean
@@ -183,6 +187,10 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            if [ "${{ inputs.require_play_upload }}" = "true" ]; then
+              echo "::error::PLAY_SERVICE_ACCOUNT_JSON is required for this release."
+              exit 1
+            fi
             echo "PLAY_SERVICE_ACCOUNT_JSON not set; skipping Play upload."
             exit 0
           fi
