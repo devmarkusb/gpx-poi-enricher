@@ -13,11 +13,45 @@ jobs:
     name: Semantic release
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     outputs:
       released: ${{ steps.sr.outputs.released }}
       release_tag: ${{ steps.release_tag.outputs.tag }}
     steps:
+      - name: Require CI success for this push
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          ci_run_id=""
+          for attempt in $(seq 1 24); do
+            ci_run_id=$(gh run list \
+              --repo "$REPOSITORY" \
+              --workflow ci.yml \
+              --branch main \
+              --commit "$SOURCE_SHA" \
+              --event push \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty')
+            if [ -n "$ci_run_id" ]; then
+              break
+            fi
+            sleep 5
+          done
+
+          if [ -z "$ci_run_id" ]; then
+            echo "::error::No CI push run found for $SOURCE_SHA."
+            exit 1
+          fi
+
+          gh run watch "$ci_run_id" --repo "$REPOSITORY" --exit-status
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
