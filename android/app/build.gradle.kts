@@ -41,6 +41,7 @@ fun loadOptionalLocalProperty(key: String): String? {
 val pyprojectToml = repoRoot.resolve("pyproject.toml")
 val (playVersionCode, playVersionName) = readVersionFromPyproject(pyprojectToml)
 val keystorePropertiesFile = rootProject.file("keystore.properties")
+val releaseSmokeTest = providers.gradleProperty("releaseSmokeTest").orNull == "true"
 
 // AdMob / Play Billing overrides (optional keys in android/local.properties or repo-root local.properties):
 //   admobAppId=ca-app-pub-XXXX~YYYY
@@ -66,7 +67,11 @@ android {
         targetSdk = 36
         versionCode = playVersionCode
         versionName = playVersionName
-        testInstrumentationRunner = "com.gpxpoienricher.audit.AuditTestRunner"
+        testInstrumentationRunner = if (releaseSmokeTest) {
+            "com.gpxpoienricher.ReleaseEnrichmentTest"
+        } else {
+            "com.gpxpoienricher.audit.AuditTestRunner"
+        }
 
         manifestPlaceholders["admobAppId"] = admobAppId
         resValue("string", "admob_banner_ad_unit_id", admobBannerUnitId)
@@ -107,12 +112,14 @@ android {
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
-            if (keystorePropertiesFile.exists()) {
+            if (releaseSmokeTest) {
+                signingConfig = signingConfigs.getByName("debug")
+            } else if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
     }
-    testBuildType = "audit"
+    testBuildType = if (releaseSmokeTest) "release" else "audit"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -179,7 +186,9 @@ dependencies {
     implementation(libs.play.billing.ktx)
     implementation(libs.play.services.ads)
     implementation(libs.user.messaging.platform)
-    androidTestImplementation(libs.androidx.test.core)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.junit)
+    if (!releaseSmokeTest) {
+        androidTestImplementation(libs.androidx.test.core)
+        androidTestImplementation(libs.androidx.test.runner)
+        androidTestImplementation(libs.androidx.test.junit)
+    }
 }
