@@ -145,6 +145,12 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
 
+      - name: Verify the Python log callback survived R8
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex code \
+            --class com.gpxpoienricher.LogCallback --method 'onLog(Ljava/lang/String;)V' \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+
       - name: Sign release APK for emulator installation
         run: |
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
