@@ -16,6 +16,12 @@
 -keepattributes Signature
 -keepattributes *Annotation*
 
+# Room instantiates WorkManager's generated database by name during app startup.
+# Its consumer rules keep the class but leave the reflective constructor unprotected.
+-keep,allowoptimization class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
 # Keep Gson model classes
 -keep class com.gpxpoienricher.data.** { *; }
 

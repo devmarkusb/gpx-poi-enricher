@@ -139,8 +139,39 @@ jobs:
         working-directory: android
         run: bundle exec fastlane --version
 
-      - name: Gradle assembleDebug
+      - name: Build debug and minified release APKs
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
+
+      - name: Sign release APK for emulator installation
+        run: |
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/startup-smoke.jks" \
+            -storepass android -keypass android -alias startup-smoke \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI startup smoke test"
+          "$build_tools/zipalign" -P 16 -f 4 \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$RUNNER_TEMP/release-aligned.apk"
+          "$build_tools/apksigner" sign --ks "$RUNNER_TEMP/startup-smoke.jks" \
+            --ks-pass pass:android --out "$RUNNER_TEMP/release-smoke.apk" \
+            "$RUNNER_TEMP/release-aligned.apk"
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cold-launch the minified release
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install "$RUNNER_TEMP/release-smoke.apk"
+            bash android/smoke-test-startup.sh
