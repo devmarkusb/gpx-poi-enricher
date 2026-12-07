@@ -1,6 +1,5 @@
 [versions]
 agp = "9.5.3"
-kotlin = "2.3.21"
 chaquopy = "17.2.0"
 coreKtx = "1.13.1"
 appcompat = "1.7.0"
@@ -35,5 +34,4 @@ androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 chaquopy = { id = "com.chaquo.python", version.ref = "chaquopy" }
