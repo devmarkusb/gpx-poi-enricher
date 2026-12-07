@@ -2,9 +2,8 @@
 # build type (Google Play "DEX code optimization" requirement).
 #
 # Coverage:
-# - Chaquopy 16 auto-generates keep rules for any classes accessed from
-#   Python. Our Python bridge (src/main/python/gpx_bridge.py) never imports
-#   Java classes; Kotlin only calls named modules, which live outside the DEX.
+# - Chaquopy generates keep rules for Java classes imported by Python. The
+#   Python bridge also calls a method on a callback object passed from Kotlin.
 # - AndroidX, play-services-ads, billing-ktx, and UMP ship their own consumer
 #   rules.
 # - Gson model classes and OkHttp are covered by the explicit rules below.
@@ -15,6 +14,11 @@
 -renamesourcefileattribute SourceFile
 -keepattributes Signature
 -keepattributes *Annotation*
+
+# Python resolves this callback method by name on an object passed by Kotlin.
+-keep,allowoptimization class com.gpxpoienricher.LogCallback {
+    public void onLog(java.lang.String);
+}
 
 # Room instantiates WorkManager's generated database by name during app startup.
 # Its consumer rules keep the class but leave the reflective constructor unprotected.
