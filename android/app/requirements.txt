@@ -2,5 +2,5 @@ requests==2.34.2
 gpxpy==1.6.2
 # Chaquopy's index has no Android build for 6.0.4 yet, and its pip only
 # accepts binary wheels for the target platform — stay on 6.0.3 until then.
-PyYAML==6.0.3
+PyYAML==6.0.4
 Babel==2.19.0
