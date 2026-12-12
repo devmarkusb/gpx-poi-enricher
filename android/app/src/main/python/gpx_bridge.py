@@ -27,7 +27,6 @@ from gpx_poi_enricher.maps_to_gpx_cli import (
     _route_osrm,
     _write_gpx,
     _write_gpx_segments,
-    apply_route_defaults,
     parse_waypoints_from_url,
     route_names_from_waypoints,
     shorten_label,
@@ -310,7 +309,7 @@ def split(input_path: str, output_path: str, segments: int, log_callback) -> Non
             sys.stderr = old
 
 
-def maps_to_gpx(url: str, output_path: str, mode: str, track_name: str, log_callback) -> str:
+def maps_to_gpx(url: str, output_path: str, mode: str, log_callback) -> str:
     with _stderr_lock:
         old = sys.stderr
         sys.stderr = _LogStream(log_callback)
@@ -322,18 +321,12 @@ def maps_to_gpx(url: str, output_path: str, mode: str, track_name: str, log_call
             raw = parse_waypoints_from_url(url)
             sys.stderr.write(f"Found {len(raw)} waypoints.\n")
             waypoints = _resolve_waypoints(raw, session)
-            track_name, output_path = apply_route_defaults(waypoints, track_name, output_path)
+            _, _, file_stem, track_name = route_names_from_waypoints(waypoints)
             sys.stderr.write(f"Routing via OSRM ({mode})...\n")
             track_points = _route_osrm(waypoints, mode, session)
             sys.stderr.write(f"  {len(track_points)} track points returned.\n")
             _write_gpx(track_points, waypoints, output_path, track_name)
-            _, _, file_stem, _ = route_names_from_waypoints(waypoints)
-            return json.dumps(
-                {
-                    "track_name": track_name,
-                    "output_basename": f"{file_stem}.gpx",
-                }
-            )
+            return json.dumps({"output_basename": f"{file_stem}.gpx"})
         finally:
             sys.stderr.flush()
             sys.stderr = old

@@ -18,13 +18,6 @@ import java.io.File
 
 class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
 
-    companion object {
-        const val DEFAULT_TRACK_NAME = "Route"
-    }
-
-    private val _appliedTrackName = MutableLiveData<String?>()
-    val appliedTrackName: LiveData<String?> = _appliedTrackName
-
     private val _isRunning = MutableLiveData(false)
     val isRunning: LiveData<Boolean> = _isRunning
 
@@ -36,13 +29,12 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
 
     private var job: Job? = null
 
-    fun run(url: String, mode: String, trackName: String) {
+    fun run(url: String, mode: String) {
         if (job?.isCompleted == false) return
         if (url.isBlank()) { _snackbar.value = "Enter a Google Maps URL"; return }
 
         job = viewModelScope.launch {
             _isRunning.value = true
-            _appliedTrackName.value = null
             val logs = mutableListOf<String>()
             _logLines.value = logs
 
@@ -55,7 +47,7 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         val resultJson = Python.getInstance().getModule("gpx_bridge").callAttr(
                             "maps_to_gpx",
-                            url.trim(), outTmp.absolutePath, mode, trackName,
+                            url.trim(), outTmp.absolutePath, mode,
                             LogCallback(::log),
                         ).toString()
                         ensureActive()
@@ -63,9 +55,6 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
                         val path = GpxDownloadsExporter.exportFile(
                             ctx, outTmp, obj.getString("output_basename"),
                         )
-                        if (isDefaultTrackName(trackName)) {
-                            _appliedTrackName.postValue(obj.getString("track_name"))
-                        }
                         log("Saved to $path")
                         _snackbar.postValue("Saved to $path")
                     } finally {
@@ -85,9 +74,4 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancel() { job?.cancel() }
     fun clearSnackbar() { _snackbar.value = null }
-
-    private fun isDefaultTrackName(name: String): Boolean {
-        val trimmed = name.trim()
-        return trimmed.isEmpty() || trimmed == DEFAULT_TRACK_NAME
-    }
 }

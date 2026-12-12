@@ -27,7 +27,6 @@
     <string name="hint_maps_url">Primary Google Maps directions URL</string>
     <string name="label_additional_route_urls">Additional routes (optional, one URL per line) — alternate itineraries used to detect detours vs the primary.</string>
     <string name="hint_extra_maps_urls">Extra Maps URLs…</string>
-    <string name="hint_track_name">Track name in GPX</string>
 
     <!-- Easy mode -->
     <string name="hint_point_radius">Radius (km)</string>
