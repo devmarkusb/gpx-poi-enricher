@@ -65,7 +65,6 @@ class EasyFragment : Fragment() {
         binding.searchModeGroup.setOnCheckedChangeListener { _, _ -> updateSearchMode() }
         binding.editUrl.setText(GuiStatePreferences.readEasyPrimaryUrl(ctx))
         binding.editExtraUrls.setText(GuiStatePreferences.readEasyExtraUrls(ctx))
-        binding.editMilestoneParts.setText(GuiStatePreferences.readEasyMilestoneParts(ctx).toString())
 
         vm.profiles.observe(viewLifecycleOwner) { profiles ->
             val keepId = vm.profileIdAtSpinnerIndex(binding.spinnerProfile.selectedItemPosition)
@@ -113,8 +112,6 @@ class EasyFragment : Fragment() {
         vm.result.observe(viewLifecycleOwner) { result ->
             if (result == null) {
                 binding.cardResults.visibility = View.GONE
-                binding.labelMilestoneSection.visibility = View.GONE
-                binding.textMilestonePaths.visibility = View.GONE
                 return@observe
             }
             binding.cardResults.visibility = View.VISIBLE
@@ -122,15 +119,6 @@ class EasyFragment : Fragment() {
             binding.textTrackFile.visibility = if (result.trackPath.isBlank()) View.GONE else View.VISIBLE
             binding.textTrackFile.text = result.trackPath + reusedNote
             binding.textPoiFile.text = "${result.poiPath}  (${result.poiCount} POI(s))"
-
-            if (result.milestonePaths.isNotEmpty()) {
-                binding.labelMilestoneSection.visibility = View.VISIBLE
-                binding.textMilestonePaths.visibility = View.VISIBLE
-                binding.textMilestonePaths.text = result.milestonePaths.joinToString("\n")
-            } else {
-                binding.labelMilestoneSection.visibility = View.GONE
-                binding.textMilestonePaths.visibility = View.GONE
-            }
 
             if (result.alternateFullPaths.isNotEmpty()) {
                 binding.labelAlternateFull.visibility = View.VISIBLE
@@ -177,7 +165,6 @@ class EasyFragment : Fragment() {
             val url = (if (pointMode) binding.editPointInput else binding.editUrl).text?.toString() ?: ""
             val radius = binding.editPointRadius.text?.toString() ?: ""
             val extras = binding.editExtraUrls.text?.toString() ?: ""
-            val parts = binding.editMilestoneParts.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 9999) ?: 0
             val profileIx = binding.spinnerProfile.selectedItemPosition
             val run = {
                 val legacyOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
@@ -189,7 +176,6 @@ class EasyFragment : Fragment() {
                     url,
                     extras,
                     profileIx,
-                    parts,
                     legacyStorageGranted = legacyOk,
                     pointMode = pointMode,
                     pointRadius = radius,
@@ -223,7 +209,6 @@ class EasyFragment : Fragment() {
         val point = binding.radioPointSearch.isChecked
         binding.routeInputCard.visibility = if (point) View.GONE else View.VISIBLE
         binding.pointInputCard.visibility = if (point) View.VISIBLE else View.GONE
-        binding.layoutMilestoneParts.visibility = if (point) View.GONE else View.VISIBLE
         binding.backgroundNoticeCard.visibility = if (point) View.GONE else View.VISIBLE
     }
 
@@ -237,14 +222,11 @@ class EasyFragment : Fragment() {
         if (b != null) {
             val ctx = requireContext()
             val pid = vm.profileIdAtSpinnerIndex(b.spinnerProfile.selectedItemPosition)
-            val milestoneParts =
-                b.editMilestoneParts.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 9999) ?: 0
             GuiStatePreferences.writeEasy(
                 ctx,
                 b.editUrl.text?.toString() ?: "",
                 b.editExtraUrls.text?.toString() ?: "",
                 pid,
-                milestoneParts,
                 b.radioPointSearch.isChecked,
                 b.editPointInput.text?.toString() ?: "",
                 b.editPointRadius.text?.toString() ?: "",

@@ -34,8 +34,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         val trackReused: Boolean,
         val alternateFullPaths: List<String> = emptyList(),
         val detourResults: List<DetourPoi> = emptyList(),
-        /** Waypoint-only ``-milestones.gpx`` files (no track), one per full route when enabled (not detours). */
-        val milestonePaths: List<String> = emptyList(),
     )
 
     private data class InterruptedState(
@@ -91,7 +89,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
         primaryUrl: String,
         extraUrlsMultiline: String,
         profileIndex: Int,
-        milestoneParts: Int = 0,
         legacyStorageGranted: Boolean = false,
         pointMode: Boolean = false,
         pointRadius: String = "",
@@ -136,7 +133,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                     val outputDir = GpxApp.gpxWorkDir()
                     outputDir.mkdirs()
 
-                    val parts = milestoneParts.coerceIn(0, 9999)
                     val bridge = Python.getInstance().getModule("gpx_bridge")
                     val resultJson = if (pointMode) bridge.callAttr(
                         "easy_generate_point", url, profile.id,
@@ -151,7 +147,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                         GpxApp.extractProfiles().absolutePath,
                         outputDir.absolutePath,
                         LogCallback(::log),
-                        parts,
                         runId,
                     ).toString()
 
@@ -295,12 +290,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        val milestonesArr = obj.optJSONArray("milestone_paths")
-        val milestones = buildList {
-            if (milestonesArr != null) {
-                for (i in 0 until milestonesArr.length()) add(milestonesArr.getString(i))
-            }
-        }
         val reusedArr = obj.optJSONArray("reused_paths")
         val reusedPaths = buildSet {
             if (reusedArr != null) {
@@ -318,7 +307,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                 trackReused = obj.optBoolean("track_reused", false),
                 alternateFullPaths = alternates.ifEmpty { prior?.alternateFullPaths.orEmpty() },
                 detourResults = detours.ifEmpty { prior?.detourResults.orEmpty() },
-                milestonePaths = milestones.ifEmpty { prior?.milestonePaths.orEmpty() },
             )
         } else {
             mergeResumeResult(prior, obj, detours)
@@ -362,12 +350,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
                 for (i in 0 until alternatesArr.length()) add(alternatesArr.getString(i))
             }
         }
-        val milestonesArr = obj.optJSONArray("milestone_paths")
-        val milestones = buildList {
-            if (milestonesArr != null) {
-                for (i in 0 until milestonesArr.length()) add(milestonesArr.getString(i))
-            }
-        }
         return Result(
             trackPath = obj.getString("track_path"),
             poiPath = obj.getString("poi_path"),
@@ -376,7 +358,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
             poiCount = 0,
             trackReused = obj.optBoolean("track_reused", false),
             alternateFullPaths = alternates,
-            milestonePaths = milestones,
         )
     }
 
@@ -431,7 +412,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
             paths.add(it.trackPath)
             paths.add(it.poiPath)
         }
-        paths.addAll(res.milestonePaths)
         val displayByCanonical = LinkedHashMap<String, String>()
         for (p in paths) {
             val f = File(p)
@@ -458,7 +438,6 @@ class EasyViewModel(app: Application) : AndroidViewModel(app) {
             detourResults = res.detourResults.map { d ->
                 d.copy(trackPath = mapPath(d.trackPath), poiPath = mapPath(d.poiPath))
             },
-            milestonePaths = res.milestonePaths.map(::mapPath),
         )
     }
 
