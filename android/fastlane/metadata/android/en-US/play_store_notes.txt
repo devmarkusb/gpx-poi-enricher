@@ -1,6 +1,6 @@
 Branding (Play title max 30 characters)
 --------------------------------------
-Current listing title: GPX POI Enricher
+Current listing title: GPX POI Enricher – Route Stops
 
 Regenerate bitmaps
 ------------------
@@ -10,12 +10,27 @@ From repo root:
 Outputs (Fastlane default paths):
   images/icon.png                 — 512 x 512
   images/featureGraphic.png       — 1024 x 500
-  images/phoneScreenshots/*.png   — 1080 x 1920 placeholders
-  images/sevenInchScreenshots/    — first phone shot copied (Play tablet 7" slot)
-  images/tenInchScreenshots/      — first phone shot copied (Play tablet 10" slot)
   src/gpx_poi_enricher/data/app_icon.png — desktop GUI / macOS .app source icon
 
-Replace phone screenshots with real device captures when you can; Play reviewers prefer authentic UI.
+Screenshot gallery
+------------------
+The first phone image and both tablet images show a 12 km public example route
+from Keswick into Borrowdale. The camping profile's 2 km distance filter found
+11 waypoints in Geofabrik's Cumbria OpenStreetMap extract (10 December 2026).
+The map uses the Maps GPX Android renderer with the route and waypoint files
+loaded together. Keep the companion label and OpenStreetMap attribution visible.
+
+The remaining phone images use existing Android captures from GPX POI Enricher
+and Maps GPX. The camping banner was generated with the built-in ImageGen tool
+using this prompt:
+
+A quiet editorial photograph for the top banner of a GPX trip planning app
+screenshot. Panoramic horizontal landscape view of Borrowdale in the English
+Lake District, with soft layered green fells, a small rust-orange camping tent
+on the far right third of a grassy foreground, soft overcast morning light.
+Left half dark low-detail foliage with room for a headline. Natural realistic
+tones. No text, logos, people, mockups, interface, maps or graphic elements.
+Wide horizontal composition.
 
 GitHub Actions / Play upload
 ----------------------------

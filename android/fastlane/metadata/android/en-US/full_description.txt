@@ -1,23 +1,22 @@
-GPX POI Enricher: turn Google Maps directions into GPX tracks, then find OpenStreetMap (OSM) points of interest along a track or around a point using built-in YAML profiles.
+Where can you camp along tomorrow’s ride? Where could you stop for lunch? Find places along your route and save them as GPX waypoints to open alongside your track in Garmin, OsmAnd or Maps GPX.
 
-<b>Tip:</b> Pair with <b>Maps GPX</b> — https://play.google.com/store/apps/details?id=org.cismypa.gpxlink — to view tracks on a map and open Google Maps POI details with a tap.
+<b>Find stops along a route</b>
+• Start with a GPX track, or paste a Google Maps directions link to create a track.
+• Choose what to look for, such as campsites, restaurants, beaches or playgrounds. Set how far from the track to search.
+• Export the places you find as a separate GPX waypoint file. Keep your original track and choose which stops to visit.
 
-<b>What you can do</b>
-• Paste a Maps directions link and let it be converted to a routed GPX
-• Search along a GPX track or around coordinates / a Google Maps place link
-• Choose a profile (camping, food, beaches, playgrounds, and more)
-• Add profiles from a built-in catalog of common OSM POI types (museums, pharmacies, cafés, and more)
-• Optionally add evenly spaced split markers
-• Edit profiles (YAML)
+<b>Plan around a destination</b>
+Search near a Google Maps place link or coordinates instead. Set a radius to find places near your destination, even if you haven’t picked a route yet.
 
-<b>Who it is for</b>
-Campers, hikers, cyclists, and road-trip planners who already use GPX with Garmin, OsmAnd, or Google My Maps and want the enrich / split / maps-to-GPX pipeline on the go.
+<b>More planning tools</b>
+Add cafés, pharmacies and other categories from the OpenStreetMap catalog, or edit your own YAML search profiles. You can also create evenly spaced waypoints to mark progress along a track.
 
-<b>Maps GPX companion</b>
-View enriched tracks on a map, tap POIs for Google Maps details, and save the ones you want to your Google Maps account (Markers, Favorites, …).
+<b>See your stops on a map</b>
+Open the track and its waypoint file together in the optional Maps GPX companion app. Tap a stop to see its details in Google Maps.
+https://play.google.com/store/apps/details?id=org.cismypa.gpxlink
 
-<b>Privacy & network</b>
-Online steps (geocoding, routing, Overpass) use public endpoints; see the project README for rate limits and attribution. The app does not require an account. It may show third-party ads; you can remove ads permanently with a one-time in-app purchase from the project menu.
+<b>Data and privacy</b>
+Searches use OpenStreetMap data. Geocoding, routing and place searches use public online services. No account is required. The app may show ads, with a one-time purchase to remove them in the project menu.
 
-<b>Open source</b>
-MIT-licensed — same core as https://github.com/devmarkusb/gpx-poi-enricher on GitHub.
+GPX POI Enricher is open source (MIT license).
+https://github.com/devmarkusb/gpx-poi-enricher
