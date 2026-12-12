@@ -48,8 +48,15 @@ class PlayStoreMonetization(
     private val _adFree = MutableStateFlow(PremiumPrefs.isAdFree(app))
     val adFree: StateFlow<Boolean> = _adFree.asStateFlow()
 
-    private val _toastMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val toastMessages: SharedFlow<String> = _toastMessages.asSharedFlow()
+    data class BillingMessage(val text: String, val retryCheckout: Boolean)
+
+    val formattedPrice: String?
+        get() = removeAdsProductDetails?.let { details ->
+            (details.oneTimePurchaseOfferDetailsList?.firstOrNull() ?: details.oneTimePurchaseOfferDetails)?.formattedPrice
+        }
+
+    private val _toastMessages = MutableSharedFlow<BillingMessage>(extraBufferCapacity = 4)
+    val toastMessages: SharedFlow<BillingMessage> = _toastMessages.asSharedFlow()
 
     private var removeAdsProductDetails: ProductDetails? = null
 
@@ -123,7 +130,7 @@ class PlayStoreMonetization(
 
             BillingClient.BillingResponseCode.USER_CANCELED -> Unit
 
-            else -> emitToast(app.getString(R.string.billing_error_generic))
+            else -> emitToast(app.getString(R.string.billing_error_generic), retryCheckout = true)
         }
     }
 
@@ -159,15 +166,15 @@ class PlayStoreMonetization(
         _adFree.value = value
     }
 
-    private fun emitToast(msg: String) {
-        scope.launch { _toastMessages.emit(msg) }
+    private fun emitToast(msg: String, retryCheckout: Boolean = false) {
+        scope.launch { _toastMessages.emit(BillingMessage(msg, retryCheckout)) }
     }
 
     fun launchRemoveAdsFlow(activity: Activity) {
         if (_adFree.value) return
         val details = removeAdsProductDetails
         if (details == null) {
-            emitToast(activity.getString(R.string.billing_store_not_ready))
+            emitToast(activity.getString(R.string.billing_store_not_ready), retryCheckout = true)
             prefetchRemoveAdsProduct()
             return
         }
@@ -185,7 +192,9 @@ class PlayStoreMonetization(
             .build()
         val launchResult = billingClient.launchBillingFlow(activity, flowParams)
         if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
-            emitToast(activity.getString(R.string.billing_could_not_open_payment))
+            removeAdsProductDetails = null
+            prefetchRemoveAdsProduct()
+            emitToast(activity.getString(R.string.billing_could_not_open_payment), retryCheckout = true)
         }
     }
 
