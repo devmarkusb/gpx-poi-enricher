@@ -49,7 +49,7 @@ from gpx_poi_enricher.route_detours import (
     alternate_redundant_with_prior,
     extract_detour_segments,
 )
-from gpx_poi_enricher.split_cli import add_split_waypoints
+from gpx_poi_enricher.split_cli import MILESTONE_SUFFIX, add_split_waypoints
 
 _cancel_event = threading.Event()
 
@@ -298,12 +298,14 @@ def cancel(operation_id=None):
             (_active_cancel_event or _cancel_event).set()
 
 
-def split(input_path: str, output_path: str, segments: int, log_callback) -> None:
+def split(input_path: str, output_path: str, input_name: str, segments: int, log_callback) -> str:
+    """Write milestone waypoints and return the filename for the Downloads export."""
     with _stderr_lock:
         old = sys.stderr
         sys.stderr = _LogStream(log_callback)
         try:
             add_split_waypoints(input_path, output_path, int(segments))
+            return _document_output_basename(input_name, f"{MILESTONE_SUFFIX}.gpx")
         finally:
             sys.stderr.flush()
             sys.stderr = old
@@ -333,13 +335,23 @@ def maps_to_gpx(url: str, output_path: str, mode: str, log_callback) -> str:
             session.close()
 
 
+def _document_output_basename(input_name: str, suffix: str) -> str:
+    source = pathlib.PurePath(input_name)
+    stem = safe_filename_component(source.stem) or "track"
+    # Keep the suffix intact when a source name is near the filesystem limit.
+    max_stem_bytes = 255 - len(suffix.encode())
+    stem_bytes = stem.encode()
+    basename = f"{stem_bytes[:max_stem_bytes].decode(errors='ignore')}{suffix}"
+    if basename.casefold() == source.name.casefold():
+        # Truncation can otherwise reproduce a source name that already has the suffix.
+        stem = stem_bytes[: max_stem_bytes - 2].decode(errors="ignore")
+        return f"{stem}-2{suffix}"
+    return basename
+
+
 def track_poi_basename(input_name: str, profile_id: str) -> str:
     """Name a POI result from the source document's display name."""
-    stem = safe_filename_component(pathlib.PurePath(input_name).stem) or "track"
-    # Keep the profile suffix intact when a source name is near the filesystem limit.
-    max_stem_bytes = 255 - len(poi_output_basename("", profile_id).encode())
-    stem = stem.encode()[:max_stem_bytes].decode(errors="ignore")
-    return poi_output_basename(stem, profile_id)
+    return _document_output_basename(input_name, poi_output_basename("", profile_id))
 
 
 # ── Easy mode helpers ─────────────────────────────────────────────────────────

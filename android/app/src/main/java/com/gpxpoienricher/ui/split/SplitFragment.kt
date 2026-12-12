@@ -11,6 +11,7 @@ import androidx.fragment.app.viewModels
 import com.google.android.material.snackbar.Snackbar
 import com.gpxpoienricher.data.GuiStatePreferences
 import com.gpxpoienricher.databinding.FragmentSplitBinding
+import com.gpxpoienricher.io.DownloadsPermission
 
 class SplitFragment : Fragment() {
 
@@ -27,15 +28,7 @@ class SplitFragment : Fragment() {
         }
     }
 
-    private val createOutput = registerForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
-        uri?.let {
-            requireContext().contentResolver.takePersistableUriPermission(
-                it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-            viewModel.setOutputFile(it)
-        }
-    }
+    private val downloadsPermission = DownloadsPermission(this)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSplitBinding.inflate(inflater, container, false)
@@ -50,16 +43,9 @@ class SplitFragment : Fragment() {
         GuiStatePreferences.readSplitInputUri(ctx)?.let { s ->
             runCatching { Uri.parse(s) }.getOrNull()?.let { viewModel.setInputFile(it) }
         }
-        GuiStatePreferences.readSplitOutputUri(ctx)?.let { s ->
-            runCatching { Uri.parse(s) }.getOrNull()?.let { viewModel.setOutputFile(it) }
-        }
 
         viewModel.inputName.observe(viewLifecycleOwner) { name ->
             binding.inputFileName.text = name ?: "No file selected"
-        }
-
-        viewModel.outputName.observe(viewLifecycleOwner) { name ->
-            binding.outputFileName.text = name ?: "No file selected"
         }
 
         viewModel.isRunning.observe(viewLifecycleOwner) { running ->
@@ -87,13 +73,9 @@ class SplitFragment : Fragment() {
             openInput.launch(arrayOf("application/gpx+xml", "*/*"))
         }
 
-        binding.btnBrowseOutput.setOnClickListener {
-            createOutput.launch("split_waypoints.gpx")
-        }
-
         binding.btnRun.setOnClickListener {
             val segments = binding.editSegments.text?.toString()?.toIntOrNull() ?: 10
-            viewModel.run(segments)
+            downloadsPermission.run { viewModel.run(segments) }
         }
 
         binding.btnCancel.setOnClickListener { viewModel.cancel() }
@@ -105,7 +87,6 @@ class SplitFragment : Fragment() {
             GuiStatePreferences.writeSplit(
                 requireContext(),
                 viewModel.snapshotInputUri()?.toString(),
-                viewModel.snapshotOutputUri()?.toString(),
                 b.editSegments.text?.toString() ?: "10",
             )
         }

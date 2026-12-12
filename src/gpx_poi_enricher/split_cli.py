@@ -8,6 +8,7 @@ import sys
 import gpxpy
 import gpxpy.gpx
 
+MILESTONE_SUFFIX = "-milestones"
 MILESTONE_DESCRIPTION = (
     "Progress milestone along the track — useful as checkmarks for orientation "
     "(fraction completed)."
@@ -98,7 +99,7 @@ def _append_milestone_waypoints(
 def milestone_sidecar_path(track_path: str | pathlib.Path) -> str:
     """Waypoint-only companion GPX next to a track file: ``{stem}-milestones.gpx``."""
     p = pathlib.Path(track_path)
-    return str(p.with_name(f"{p.stem}-milestones{p.suffix}"))
+    return str(p.with_name(f"{p.stem}{MILESTONE_SUFFIX}{p.suffix}"))
 
 
 def is_detour_track_path(track_path: str | pathlib.Path) -> bool:

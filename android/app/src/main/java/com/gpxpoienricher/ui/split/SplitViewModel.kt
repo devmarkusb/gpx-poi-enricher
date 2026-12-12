@@ -8,14 +8,16 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.chaquo.python.Python
 import com.gpxpoienricher.LogCallback
+import com.gpxpoienricher.io.GpxDownloadsExporter
 import com.gpxpoienricher.io.documentName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.nio.file.Files
 
 class SplitViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -24,12 +26,6 @@ class SplitViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _inputName = MutableLiveData<String?>()
     val inputName: LiveData<String?> = _inputName
-
-    private val _outputUri = MutableLiveData<Uri?>()
-    val outputUri: LiveData<Uri?> = _outputUri
-
-    private val _outputName = MutableLiveData<String?>()
-    val outputName: LiveData<String?> = _outputName
 
     private val _isRunning = MutableLiveData(false)
     val isRunning: LiveData<Boolean> = _isRunning
@@ -47,17 +43,12 @@ class SplitViewModel(app: Application) : AndroidViewModel(app) {
         _inputUri.value = uri.takeIf { name != null }
         _inputName.value = name
     }
-    fun setOutputFile(uri: Uri) {
-        val name = fileName(uri)
-        _outputUri.value = uri.takeIf { name != null }
-        _outputName.value = name
-    }
 
     fun run(segments: Int) {
         if (job?.isCompleted == false) return
         if (segments < 2) { _snackbar.value = "Segments must be at least 2"; return }
         val inputUri = _inputUri.value ?: run { _snackbar.value = "Select an input GPX file"; return }
-        val outputUri = _outputUri.value ?: run { _snackbar.value = "Select an output file"; return }
+        val inputName = _inputName.value.orEmpty()
 
         job = viewModelScope.launch {
             _isRunning.value = true
@@ -69,27 +60,27 @@ class SplitViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     val ctx = getApplication<Application>()
-                    val inTmp = File.createTempFile("gpx_in", ".gpx", ctx.cacheDir)
-                    val outTmp = File.createTempFile("gpx_out", ".gpx", ctx.cacheDir)
+                    val workDir = Files.createTempDirectory(ctx.cacheDir.toPath(), "milestones-").toFile()
                     try {
+                        val inputFile = File(workDir, "input.gpx")
+                        val outputFile = File(workDir, "output.gpx")
                         ctx.contentResolver.openInputStream(inputUri)!!.use { input ->
-                            inTmp.outputStream().use { input.copyTo(it) }
+                            inputFile.outputStream().use { input.copyTo(it) }
                         }
 
-                        Python.getInstance().getModule("gpx_bridge").callAttr(
+                        val basename = Python.getInstance().getModule("gpx_bridge").callAttr(
                             "split",
-                            inTmp.absolutePath, outTmp.absolutePath,
-                            segments, LogCallback(::log)
-                        )
+                            inputFile.absolutePath, outputFile.absolutePath, inputName,
+                            segments, LogCallback(::log),
+                        ).toString()
 
                         ensureActive()
-                        ctx.contentResolver.openOutputStream(outputUri, "wt")!!.use { output ->
-                            outTmp.inputStream().use { it.copyTo(output) }
-                        }
-                        log("Done! Wrote $segments milestone waypoints (1/$segments–$segments/$segments).")
-                        _snackbar.postValue("Done!")
+                        val path = GpxDownloadsExporter.exportFile(ctx, outputFile, basename)
+                        log("Wrote $segments milestone waypoints (1/$segments–$segments/$segments).")
+                        log("Saved to $path")
+                        _snackbar.postValue("Saved to $path")
                     } finally {
-                        inTmp.delete(); outTmp.delete()
+                        workDir.deleteRecursively()
                     }
                 }
             } catch (e: CancellationException) {
@@ -107,8 +98,6 @@ class SplitViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSnackbar() { _snackbar.value = null }
 
     fun snapshotInputUri(): Uri? = _inputUri.value
-
-    fun snapshotOutputUri(): Uri? = _outputUri.value
 
     private fun fileName(uri: Uri): String? =
         documentName(getApplication<Application>().contentResolver, uri)
