@@ -117,7 +117,7 @@ jobs:
             --repo "$REPOSITORY" \
             --ref "$RELEASE_TAG" \
             -f track=internal \
-            -f upload_store_listing=false \
+            -f upload_store_listing=true \
             -f require_play_upload=true
 
           android_run_id=""

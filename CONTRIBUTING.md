@@ -76,7 +76,9 @@ Cache responses locally when iterating on the same route.
 
 **Workflow:** `.github/workflows/android-play.yml` — signed AAB/APK on `v*` tags; optional Play
 upload when `PLAY_SERVICE_ACCOUNT_JSON` is set (dispatched from Release after semantic-release on
-`main`, same pattern as [gpx-link](https://github.com/devmarkusb/gpx-link)).
+`main`, same pattern as [gpx-link](https://github.com/devmarkusb/gpx-link)). Each automated release
+uploads the store listing and screenshots with the AAB. Manual runs default to the same behavior
+and can set `upload_store_listing=false` for a binary-only upload.
 
 | Secret | Purpose |
 | --- | --- |
