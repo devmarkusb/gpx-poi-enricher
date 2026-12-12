@@ -16,8 +16,8 @@ jobs:
       actions: read
       contents: write
     outputs:
-      released: ${{ steps.sr.outputs.released }}
-      release_tag: ${{ steps.release_tag.outputs.tag }}
+      released: ${{ steps.sr.outputs.tag != '' }}
+      release_tag: ${{ steps.sr.outputs.tag }}
     steps:
       - name: Require CI success for this push
         timeout-minutes: 30
@@ -73,20 +73,56 @@ jobs:
         id: sr
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run python -m semantic_release version
-
-      # Pushes made with GITHUB_TOKEN do not fire other workflows' `on: push` (e.g. tag pushes).
-      # Resolve the new tag here and dispatch Android Play explicitly (below).
-      - name: Resolve release tag
-        id: release_tag
-        if: steps.sr.outputs.released == 'true'
+          REPOSITORY: ${{ github.repository }}
         run: |
-          git fetch origin --tags
-          tag=$(git tag --points-at HEAD | grep -E '^v[0-9]' | sort -V | tail -1)
+          set -euo pipefail
+
+          source_commit=$(git rev-parse HEAD)
+          release_log=$(mktemp)
+          trap 'rm -f "$release_log"' EXIT
+
+          release_status=0
+          uv run python -m semantic_release version 2>&1 | tee "$release_log" || release_status=$?
+          if [ "$release_status" -ne 0 ]; then
+            if ! grep -Fq '500 Server Error' "$release_log" ||
+               ! grep -Fq 'Failed to create release on Github!' "$release_log"; then
+              exit "$release_status"
+            fi
+          fi
+
+          # A no-op can start on an already tagged commit. Only publish a new release.
+          if [ "$(git rev-parse HEAD)" = "$source_commit" ]; then
+            exit "$release_status"
+          fi
+          tag=$(git tag --points-at HEAD --list 'v[0-9]*' --sort=-version:refname | sed -n '1p')
           if [ -z "$tag" ]; then
             echo "::error::No v* tag on HEAD after semantic-release"
             exit 1
           fi
+
+          if [ "$release_status" -ne 0 ]; then
+            tag_ref="refs/tags/$tag"
+            local_tag=$(git rev-parse "$tag_ref")
+            for attempt in 1 2 3; do
+              remote_tag=$(git ls-remote --refs origin "$tag_ref" | cut -f1) || remote_tag=""
+              if [ "$remote_tag" = "$local_tag" ] &&
+                 published_tag=$(gh api "repos/$REPOSITORY/releases/tags/$tag" \
+                   --jq 'select(.draft == false and .published_at != null) | .tag_name') &&
+                 [ "$published_tag" = "$tag" ]; then
+                echo "::notice::GitHub published $tag despite returning HTTP 500."
+                release_status=0
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 5
+              fi
+            done
+            if [ "$release_status" -ne 0 ]; then
+              echo "::error::Could not verify the remote tag and published GitHub Release for $tag."
+              exit "$release_status"
+            fi
+          fi
+
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   android-play:
@@ -158,6 +194,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.release_tag }}
 
       - name: Setup Python
         uses: actions/setup-python@v7
