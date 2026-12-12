@@ -73,6 +73,7 @@ class StorageAndResumeTest {
                 import threading
                 from unittest.mock import patch
                 import gpx_poi_enricher.enricher as engine
+                import gpx_poi_enricher.naming as naming
                 import gpx_bridge as bridge
                 query_calls = 0
                 interrupt_after_first = False
@@ -102,6 +103,8 @@ class StorageAndResumeTest {
                 patches = [
                     patch.object(engine, 'detect_country_segments', lambda pts, *a, **k: {'EN': pts}),
                     patch.object(engine, 'query_overpass', query),
+                    patch.object(naming, 'reverse_place_name',
+                                 lambda lat, lon, session: 'Active Place' if lat == 0 else 'Queued Place'),
                     patch.object(engine.time, 'sleep', lambda seconds: None),
                 ]
                 for item in patches:
@@ -127,13 +130,17 @@ class StorageAndResumeTest {
     @Test
     fun restoringSelectionsPreservesResumeAndUsesCopiedInput() {
         executePython("interrupt_after_first = True; colocated_pois = True")
-        val source = document("source", trackGpx())
+        val source = document("source.gpx", trackGpx(), unique = false)
         val previousOutput = "previous output ".repeat(100)
-        val output = document("output", previousOutput)
+        val output = document(
+            "source-$profileId.gpx",
+            previousOutput,
+            "${Environment.DIRECTORY_DOWNLOADS}/${GpxDownloadsExporter.FOLDER_NAME}/",
+            unique = false,
+        )
         val model = newModel()
         onMain {
             model.setInputFile(source)
-            model.setOutputFile(output)
             model.run(profileIndex(model), null, 0.001, false, "")
         }
         awaitValue(model.canResume) { it == true }
@@ -141,7 +148,6 @@ class StorageAndResumeTest {
         assertEquals(previousOutput, read(output))
         onMain {
             model.setInputFile(source)
-            model.setOutputFile(output)
         }
         assertEquals(true, model.canResume.value)
         context.contentResolver.delete(source, null, null)
@@ -166,13 +172,7 @@ class StorageAndResumeTest {
         executePython("block_queries = True")
         val active = newModel()
         val queued = newModel()
-        val activeOutput = document("active", "old active")
-        val queuedOutput = document("queued", "old queued")
-        onMain {
-            active.setOutputFile(activeOutput)
-            queued.setOutputFile(queuedOutput)
-            active.run(profileIndex(active), null, null, true, "0,0")
-        }
+        onMain { active.run(profileIndex(active), null, null, true, "0,0") }
         awaitPython("entered_query.is_set()")
         onMain { queued.run(profileIndex(queued), null, null, true, "1,1") }
         awaitPython("len(bridge._operation_events) == 2")
@@ -181,8 +181,9 @@ class StorageAndResumeTest {
         executePython("assert not bridge._active_cancel_event.is_set(); release_query.set()")
         awaitValue(active.isRunning) { it == false }
         awaitValue(queued.isRunning) { it == false }
+        val activeOutput = findExport("Active Place-$profileId.gpx").also(documents::add)
         assertTrue(read(activeOutput).contains("Device POI"))
-        assertEquals("old queued", read(queuedOutput))
+        assertNull(findExportOrNull("Queued Place-$profileId.gpx"))
         executePython("assert query_calls == 1")
     }
 
@@ -192,13 +193,10 @@ class StorageAndResumeTest {
         val name = "same-name-${UUID.randomUUID()}.gpx"
         val firstSource = document(name, trackGpx(), "${Environment.DIRECTORY_DOWNLOADS}/GpxPoiAudit/first/", false)
         val secondSource = document(name, trackGpx(), "${Environment.DIRECTORY_DOWNLOADS}/GpxPoiAudit/second/", false)
-        val firstOutput = document("first-output", "first sentinel")
-        val secondOutput = document("second-output", "second sentinel")
         val first = newModel()
         val second = newModel()
         onMain {
             first.setInputFile(firstSource)
-            first.setOutputFile(firstOutput)
             first.run(profileIndex(first), null, 0.001, false, "")
         }
         awaitValue(first.canResume) { it == true }
@@ -206,15 +204,15 @@ class StorageAndResumeTest {
         executePython("allow_resume = True")
         onMain {
             second.setInputFile(secondSource)
-            second.setOutputFile(secondOutput)
             second.run(profileIndex(second), null, 0.001, false, "")
         }
         awaitValue(second.isRunning) { it == false }
-        assertTrue(read(secondOutput).contains("<gpx"))
+        val output = findExport("${name.removeSuffix(".gpx")}-$profileId.gpx").also(documents::add)
+        assertTrue(read(output).contains("<gpx"))
         onMain { first.run(profileIndex(first), null, 0.001, false, "") }
         awaitValue(first.isRunning) { it == false }
         assertEquals("The second search destroyed the first search's resumable work", false, first.canResume.value)
-        assertTrue(read(firstOutput).contains("Device POI"))
+        assertTrue(read(output).contains("Device POI"))
     }
 
     @Test
@@ -246,9 +244,8 @@ class StorageAndResumeTest {
         val uri = document("deleted", trackGpx())
         context.contentResolver.delete(uri, null, null)
         val model = newModel()
-        onMain { model.setInputFile(uri); model.setOutputFile(uri) }
+        onMain { model.setInputFile(uri) }
         assertNull(model.inputUri.value)
-        assertNull(model.outputUri.value)
     }
 
     private fun newModel(): EnricherViewModel {
@@ -310,13 +307,17 @@ class StorageAndResumeTest {
         it.readBytes().toString(Charsets.UTF_8)
     }
 
-    private fun findExport(name: String): Uri {
+    private fun findExport(name: String): Uri = requireNotNull(findExportOrNull(name)) {
+        "No exported GPX named $name"
+    }
+
+    private fun findExportOrNull(name: String): Uri? {
         val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING)
         val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
         val args = arrayOf(name, "${Environment.DIRECTORY_DOWNLOADS}/${GpxDownloadsExporter.FOLDER_NAME}/")
         return context.contentResolver.query(collection, columns, selection, args, null)!!.use {
+            if (!it.moveToFirst()) return@use null
             assertEquals(1, it.count)
-            assertTrue(it.moveToFirst())
             assertEquals(0, it.getInt(1))
             ContentUris.withAppendedId(collection, it.getLong(0))
         }

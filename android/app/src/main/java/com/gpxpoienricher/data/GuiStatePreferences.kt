@@ -21,7 +21,6 @@ object GuiStatePreferences {
     private const val K_EASY_PROFILE = "easy_profile_id"
 
     private const val K_ENR_IN = "enricher_input_uri"
-    private const val K_ENR_OUT = "enricher_output_uri"
     private const val K_ENR_PROFILE = "enricher_profile_id"
     private const val K_ENR_MAX = "enricher_max_km"
     private const val K_ENR_SAMPLE = "enricher_sample_km"
@@ -35,7 +34,6 @@ object GuiStatePreferences {
     private const val K_MAPS_URL = "maps_url"
     private const val K_MAPS_MODE = "maps_mode"
     private const val K_MAPS_TRACK = "maps_track_name"
-    private const val K_MAPS_OUT = "maps_output_uri"
 
     private fun sp(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -94,8 +92,6 @@ object GuiStatePreferences {
 
     fun readEnricherInputUri(ctx: Context): String? = sp(ctx).getString(K_ENR_IN, null)
 
-    fun readEnricherOutputUri(ctx: Context): String? = sp(ctx).getString(K_ENR_OUT, null)
-
     fun readEnricherProfileId(ctx: Context): String? = sp(ctx).getString(K_ENR_PROFILE, null)
 
     fun readEnricherMaxKm(ctx: Context): String = sp(ctx).getString(K_ENR_MAX, "") ?: ""
@@ -109,7 +105,6 @@ object GuiStatePreferences {
     fun writeEnricher(
         ctx: Context,
         inputUri: String?,
-        outputUri: String?,
         profileId: String?,
         maxKm: String,
         sampleKm: String,
@@ -118,7 +113,6 @@ object GuiStatePreferences {
     ) {
         val e = sp(ctx).edit()
         if (inputUri.isNullOrBlank()) e.remove(K_ENR_IN) else e.putString(K_ENR_IN, inputUri)
-        if (outputUri.isNullOrBlank()) e.remove(K_ENR_OUT) else e.putString(K_ENR_OUT, outputUri)
         if (profileId.isNullOrBlank()) e.remove(K_ENR_PROFILE) else e.putString(K_ENR_PROFILE, profileId)
         e.putString(K_ENR_MAX, maxKm)
         e.putString(K_ENR_SAMPLE, sampleKm)
@@ -152,14 +146,11 @@ object GuiStatePreferences {
 
     fun readMapsTrackName(ctx: Context): String = sp(ctx).getString(K_MAPS_TRACK, "Route") ?: "Route"
 
-    fun readMapsOutputUri(ctx: Context): String? = sp(ctx).getString(K_MAPS_OUT, null)
-
-    fun writeMaps(ctx: Context, url: String, mode: String, trackName: String, outputUri: String?) {
+    fun writeMaps(ctx: Context, url: String, mode: String, trackName: String) {
         val e = sp(ctx).edit()
         e.putString(K_MAPS_URL, url)
         e.putString(K_MAPS_MODE, mode)
         e.putString(K_MAPS_TRACK, trackName)
-        if (outputUri.isNullOrBlank()) e.remove(K_MAPS_OUT) else e.putString(K_MAPS_OUT, outputUri)
         e.apply()
     }
 }

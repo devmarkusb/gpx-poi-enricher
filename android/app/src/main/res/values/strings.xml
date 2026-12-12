@@ -39,7 +39,7 @@
     <string name="label_detour_poi_outputs">Detour segment POIs</string>
     <string name="snackbar_export_downloads_failed">Could not copy GPX files to Downloads. Paths below point to the app folder.</string>
     <string name="msg_storage_permission_for_downloads">Allow access to storage so GPX files can be saved to your Downloads folder (GpxPoiEnricher).</string>
-    <string name="msg_storage_permission_denied">Without storage permission, GPX files stay in a hidden app folder. You can allow access in Settings and run again.</string>
+    <string name="msg_storage_permission_denied">Allow storage access in Settings, then try again to save GPX files to Downloads.</string>
 
     <!-- Buttons -->
     <string name="btn_browse">Browse…</string>

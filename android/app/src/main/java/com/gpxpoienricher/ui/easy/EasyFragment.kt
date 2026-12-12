@@ -1,17 +1,12 @@
 package com.gpxpoienricher.ui.easy
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.snackbar.Snackbar
@@ -19,6 +14,7 @@ import com.gpxpoienricher.MainActivity
 import com.gpxpoienricher.R
 import com.gpxpoienricher.data.GuiStatePreferences
 import com.gpxpoienricher.databinding.FragmentEasyBinding
+import com.gpxpoienricher.io.DownloadsPermission
 
 class EasyFragment : Fragment() {
 
@@ -29,18 +25,7 @@ class EasyFragment : Fragment() {
     private var profileFromPrefsApplied = false
     private var wasRunning = false
 
-    private var pendingGenerate: (() -> Unit)? = null
-
-    private val requestWritePermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            pendingGenerate?.invoke()
-        } else {
-            Snackbar.make(binding.root, R.string.msg_storage_permission_denied, Snackbar.LENGTH_LONG).show()
-        }
-        pendingGenerate = null
-    }
+    private val downloadsPermission = DownloadsPermission(this)
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -166,39 +151,15 @@ class EasyFragment : Fragment() {
             val radius = binding.editPointRadius.text?.toString() ?: ""
             val extras = binding.editExtraUrls.text?.toString() ?: ""
             val profileIx = binding.spinnerProfile.selectedItemPosition
-            val run = {
-                val legacyOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
-                    ContextCompat.checkSelfPermission(
-                        requireContext(),
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                    ) == PackageManager.PERMISSION_GRANTED
+            downloadsPermission.run {
                 vm.generate(
                     url,
                     extras,
                     profileIx,
-                    legacyStorageGranted = legacyOk,
+                    legacyStorageGranted = true,
                     pointMode = pointMode,
                     pointRadius = radius,
                 )
-            }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                ContextCompat.checkSelfPermission(
-                    requireContext(),
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                pendingGenerate = run
-                if (shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
-                    Snackbar.make(binding.root, R.string.msg_storage_permission_for_downloads, Snackbar.LENGTH_LONG)
-                        .setAction(android.R.string.ok) {
-                            requestWritePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        }
-                        .show()
-                } else {
-                    requestWritePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
-            } else {
-                run()
             }
         }
 
