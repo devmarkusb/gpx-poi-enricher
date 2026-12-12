@@ -33,7 +33,6 @@ object GuiStatePreferences {
 
     private const val K_MAPS_URL = "maps_url"
     private const val K_MAPS_MODE = "maps_mode"
-    private const val K_MAPS_TRACK = "maps_track_name"
 
     private fun sp(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -144,13 +143,10 @@ object GuiStatePreferences {
     /** One of: driving, cycling, walking */
     fun readMapsMode(ctx: Context): String = sp(ctx).getString(K_MAPS_MODE, "driving") ?: "driving"
 
-    fun readMapsTrackName(ctx: Context): String = sp(ctx).getString(K_MAPS_TRACK, "Route") ?: "Route"
-
-    fun writeMaps(ctx: Context, url: String, mode: String, trackName: String) {
+    fun writeMaps(ctx: Context, url: String, mode: String) {
         val e = sp(ctx).edit()
         e.putString(K_MAPS_URL, url)
         e.putString(K_MAPS_MODE, mode)
-        e.putString(K_MAPS_TRACK, trackName)
         e.apply()
     }
 }

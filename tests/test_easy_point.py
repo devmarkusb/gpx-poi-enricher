@@ -5,11 +5,13 @@ import json
 import os
 import pathlib
 import threading
+import xml.etree.ElementTree as ET
 
 import pytest
 import responses
 
 from gpx_poi_enricher.geocoding import NOMINATIM_SEARCH_URL, NOMINATIM_URL
+from gpx_poi_enricher.gpx_utils import GPX_NS
 from gpx_poi_enricher.overpass import OVERPASS_URLS
 
 
@@ -461,12 +463,11 @@ def test_android_routing_names_output_and_closes_session(bridge, monkeypatch, tm
         result = json.loads(
             bridge.easy_generate("primary", "", "camping", "profiles", str(tmp_path), _SilentLog())
         )
-        assert pathlib.Path(result["track_path"]).name == "Start-Finish.gpx"
+        track_path = pathlib.Path(result["track_path"])
+        assert track_path.name == "Start-Finish.gpx"
     else:
-        result = json.loads(
-            bridge.maps_to_gpx(
-                "primary", str(tmp_path / "out.gpx"), "driving", "Track", _SilentLog()
-            )
-        )
+        track_path = tmp_path / "out.gpx"
+        result = json.loads(bridge.maps_to_gpx("primary", str(track_path), "driving", _SilentLog()))
         assert result["output_basename"] == "Start-Finish.gpx"
+    assert ET.parse(track_path).findtext(f"{{{GPX_NS}}}trk/{{{GPX_NS}}}name") == "Start – Finish"
     session.close.assert_called_once()

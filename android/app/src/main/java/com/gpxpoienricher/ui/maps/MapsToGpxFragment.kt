@@ -29,19 +29,10 @@ class MapsToGpxFragment : Fragment() {
 
         val ctx = requireContext()
         binding.editUrl.setText(GuiStatePreferences.readMapsUrl(ctx))
-        binding.editTrackName.setText(GuiStatePreferences.readMapsTrackName(ctx))
         when (GuiStatePreferences.readMapsMode(ctx)) {
             "cycling" -> binding.radioGroupMode.check(binding.radioCycling.id)
             "walking" -> binding.radioGroupMode.check(binding.radioWalking.id)
             else -> binding.radioGroupMode.check(binding.radioDriving.id)
-        }
-
-        viewModel.appliedTrackName.observe(viewLifecycleOwner) { name ->
-            name ?: return@observe
-            val current = binding.editTrackName.text?.toString()?.trim().orEmpty()
-            if (current.isEmpty() || current == MapsToGpxViewModel.DEFAULT_TRACK_NAME) {
-                binding.editTrackName.setText(name)
-            }
         }
 
         viewModel.isRunning.observe(viewLifecycleOwner) { running ->
@@ -72,9 +63,7 @@ class MapsToGpxFragment : Fragment() {
                 binding.radioWalking.id -> "walking"
                 else -> "driving"
             }
-            val trackName = binding.editTrackName.text?.toString()?.takeIf { it.isNotBlank() }
-                ?: MapsToGpxViewModel.DEFAULT_TRACK_NAME
-            downloadsPermission.run { viewModel.run(url, mode, trackName) }
+            downloadsPermission.run { viewModel.run(url, mode) }
         }
 
         binding.btnCancel.setOnClickListener { viewModel.cancel() }
@@ -92,7 +81,6 @@ class MapsToGpxFragment : Fragment() {
                 requireContext(),
                 b.editUrl.text?.toString() ?: "",
                 mode,
-                b.editTrackName.text?.toString() ?: MapsToGpxViewModel.DEFAULT_TRACK_NAME,
             )
         }
         super.onStop()
