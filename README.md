@@ -1,6 +1,10 @@
 # gpx-poi-enricher
 
-**CLI tools and apps for finding OpenStreetMap POIs along a track or around a Google Maps place.**
+**Find campsites, cafés and other stops along your route. Save them as GPX waypoints.**
+
+Start with a GPX track or a Google Maps directions link. You can also search around a single place.
+The Android app, desktop GUI and command-line tools use OpenStreetMap data.
+[Get GPX POI Enricher on Google Play](https://play.google.com/store/apps/details?id=org.cismypa.gpxpoienricher).
 
 [![CI][badge-ci]][ci]
 [![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/downloads/)
