@@ -15,7 +15,6 @@
     <string name="hint_point_input">Place name, LAT,LON or Maps link</string>
     <string name="mode_track_search">Track</string>
     <string name="mode_point_search">Point</string>
-    <string name="label_output_gpx">Output GPX File</string>
     <string name="label_profile">Search Profile</string>
     <string name="label_overrides">Optional Overrides (leave blank to use profile defaults)</string>
     <string name="label_transport_mode">Transport Mode</string>
@@ -42,7 +41,6 @@
 
     <!-- Buttons -->
     <string name="btn_browse">Browse…</string>
-    <string name="btn_save_as">Save As…</string>
     <string name="btn_run">Run</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_convert">Convert</string>

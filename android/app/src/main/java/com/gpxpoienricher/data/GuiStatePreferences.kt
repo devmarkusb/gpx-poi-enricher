@@ -28,7 +28,6 @@ object GuiStatePreferences {
     private const val K_ENR_POINT = "enricher_point_input"
 
     private const val K_SPL_IN = "split_input_uri"
-    private const val K_SPL_OUT = "split_output_uri"
     private const val K_SPL_SEG = "split_segments"
 
     private const val K_MAPS_URL = "maps_url"
@@ -124,14 +123,11 @@ object GuiStatePreferences {
 
     fun readSplitInputUri(ctx: Context): String? = sp(ctx).getString(K_SPL_IN, null)
 
-    fun readSplitOutputUri(ctx: Context): String? = sp(ctx).getString(K_SPL_OUT, null)
-
     fun readSplitSegments(ctx: Context): String = sp(ctx).getString(K_SPL_SEG, "10") ?: "10"
 
-    fun writeSplit(ctx: Context, inputUri: String?, outputUri: String?, segments: String) {
+    fun writeSplit(ctx: Context, inputUri: String?, segments: String) {
         val e = sp(ctx).edit()
         if (inputUri.isNullOrBlank()) e.remove(K_SPL_IN) else e.putString(K_SPL_IN, inputUri)
-        if (outputUri.isNullOrBlank()) e.remove(K_SPL_OUT) else e.putString(K_SPL_OUT, outputUri)
         e.putString(K_SPL_SEG, segments)
         e.apply()
     }

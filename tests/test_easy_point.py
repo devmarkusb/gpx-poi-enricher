@@ -450,6 +450,29 @@ def test_android_track_poi_basename_keeps_profile_suffix(bridge):
     assert name == "å" * 121 + "-camping.gpx"
 
 
+@pytest.mark.parametrize(
+    ("input_name", "basename"),
+    [
+        ("Spring ride.v2.GPX", "Spring ride.v2-milestones.gpx"),
+        ("a" * 240 + "-milestones.gpx", "a" * 238 + "-2-milestones.gpx"),
+    ],
+)
+def test_android_split_uses_display_name_for_milestone_output(
+    bridge, tmp_path, input_name, basename
+):
+    source = tmp_path / "input.gpx"
+    output = tmp_path / "output.gpx"
+    bridge._write_gpx([(0, 0), (0, 1)], [(0, 0, "Start"), (0, 1, "Finish")], str(source), "Track")
+
+    name = bridge.split(str(source), str(output), input_name, 2, _SilentLog())
+
+    assert name == basename
+    assert [
+        waypoint.findtext(f"{{{GPX_NS}}}name")
+        for waypoint in ET.parse(output).findall(f"{{{GPX_NS}}}wpt")
+    ] == ["1/2", "2/2"]
+
+
 @pytest.mark.parametrize("operation", ["easy", "maps"])
 def test_android_routing_names_output_and_closes_session(bridge, monkeypatch, tmp_path, operation):
     from unittest.mock import Mock
