@@ -1,155 +1,12 @@
-name: Release
+name: Recover PyPI v1.23.1
 
 on:
   push:
-    branches: [main]
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+    branches: [recover-pypi-v1.23.1]
 
 jobs:
-  version:
-    name: Semantic release
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    outputs:
-      released: ${{ steps.sr.outputs.released }}
-      release_tag: ${{ steps.release_tag.outputs.tag }}
-    steps:
-      - name: Require CI success for this push
-        timeout-minutes: 30
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPOSITORY: ${{ github.repository }}
-          SOURCE_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-
-          ci_run_id=""
-          for attempt in $(seq 1 24); do
-            ci_run_id=$(gh run list \
-              --repo "$REPOSITORY" \
-              --workflow ci.yml \
-              --branch main \
-              --commit "$SOURCE_SHA" \
-              --event push \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty')
-            if [ -n "$ci_run_id" ]; then
-              break
-            fi
-            sleep 5
-          done
-
-          if [ -z "$ci_run_id" ]; then
-            echo "::error::No CI push run found for $SOURCE_SHA."
-            exit 1
-          fi
-
-          gh run watch "$ci_run_id" --repo "$REPOSITORY" --exit-status
-
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - name: Install uv
-        run: python -m pip install --upgrade pip && pip install uv
-
-      - name: Sync project
-        run: uv sync --extra dev
-
-      - name: Bump version, tag, and GitHub release
-        id: sr
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run python -m semantic_release version
-
-      # Pushes made with GITHUB_TOKEN do not fire other workflows' `on: push` (e.g. tag pushes).
-      # Resolve the new tag here and dispatch Android Play explicitly (below).
-      - name: Resolve release tag
-        id: release_tag
-        if: steps.sr.outputs.released == 'true'
-        run: |
-          git fetch origin --tags
-          tag=$(git tag --points-at HEAD | grep -E '^v[0-9]' | sort -V | tail -1)
-          if [ -z "$tag" ]; then
-            echo "::error::No v* tag on HEAD after semantic-release"
-            exit 1
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  android-play:
-    name: Build and publish Android
-    needs: version
-    if: needs.version.outputs.released == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch Android release and wait for result
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ needs.version.outputs.release_tag }}
-        run: |
-          set -euo pipefail
-
-          previous_run_id=$(gh run list \
-            --repo "$REPOSITORY" \
-            --workflow android-play.yml \
-            --branch "$RELEASE_TAG" \
-            --event workflow_dispatch \
-            --json databaseId \
-            --jq '.[0].databaseId // empty')
-
-          gh workflow run android-play.yml \
-            --repo "$REPOSITORY" \
-            --ref "$RELEASE_TAG" \
-            -f track=internal \
-            -f upload_store_listing=true \
-            -f require_play_upload=true
-
-          android_run_id=""
-          for attempt in $(seq 1 24); do
-            latest_run_id=$(gh run list \
-              --repo "$REPOSITORY" \
-              --workflow android-play.yml \
-              --branch "$RELEASE_TAG" \
-              --event workflow_dispatch \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty')
-            if [ -n "$latest_run_id" ] && [ "$latest_run_id" != "$previous_run_id" ]; then
-              android_run_id="$latest_run_id"
-              break
-            fi
-            sleep 5
-          done
-
-          if [ -z "$android_run_id" ]; then
-            echo "::error::Android release workflow was dispatched but no run appeared."
-            exit 1
-          fi
-
-          gh run watch "$android_run_id" \
-            --repo "$REPOSITORY" \
-            --exit-status
-
   publish:
     name: Publish to PyPI
-    needs: version
-    if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -158,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: 7834441bf634add31482c66ecba0c4981b0dcf55
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -168,7 +27,7 @@ jobs:
         run: python -m pip install --upgrade pip && pip install uv
 
       - name: Sync project (no dev)
-        run: uv sync --no-dev
+        run: uv sync --locked --no-dev
 
       - name: Build distributions
         run: uv build
