@@ -37,7 +37,7 @@ on:
       upload_store_listing:
         description: With a normal release run — also push fastlane metadata (requires built AAB)
         required: false
-        default: false
+        default: true
         type: boolean
       metadata_only:
         description: Listing/screenshots only — no build, no AAB (no version bump needed)
