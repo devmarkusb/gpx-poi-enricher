@@ -206,17 +206,20 @@ def test_android_changed_route_replaces_stale_cached_track(bridge, monkeypatch, 
     assert third["track_reused"] is True
 
 
-def test_android_alternates_get_milestone_companions(bridge, monkeypatch, tmp_path):
+def test_android_easy_routes_generate_without_milestone_companions(bridge, monkeypatch, tmp_path):
     _stub_routes(bridge, monkeypatch)
     monkeypatch.setattr(bridge, "_route_osrm", lambda *_: [(0, 0), (0, 1)])
     monkeypatch.setattr(bridge, "enrich_tracks_to_poi_gpx", lambda *_a, **_k: [])
     result = json.loads(
         bridge.easy_generate(
-            "primary", "alternate", "camping", "profiles", str(tmp_path), _SilentLog(), 10
+            "primary", "alternate", "camping", "profiles", str(tmp_path), _SilentLog(), "route-run"
         )
     )
-    assert len(result["milestone_paths"]) == 2
-    assert all(pathlib.Path(path).is_file() for path in result["milestone_paths"])
+    assert pathlib.Path(result["track_path"]).is_file()
+    assert len(result["alternate_full_paths"]) == 1
+    assert pathlib.Path(result["alternate_full_paths"][0]).is_file()
+    assert "milestone_paths" not in result
+    assert not list(tmp_path.glob("*-milestones.gpx"))
 
 
 def test_desktop_changed_route_and_alternate_milestones(gui, monkeypatch, tmp_path):

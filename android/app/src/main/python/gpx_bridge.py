@@ -50,11 +50,7 @@ from gpx_poi_enricher.route_detours import (
     alternate_redundant_with_prior,
     extract_detour_segments,
 )
-from gpx_poi_enricher.split_cli import (
-    add_split_waypoints,
-    is_detour_track_path,
-    milestone_sidecar_path,
-)
+from gpx_poi_enricher.split_cli import add_split_waypoints
 
 _cancel_event = threading.Event()
 
@@ -364,7 +360,6 @@ def easy_generate(
     profiles_dir: str,
     output_dir: str,
     log_callback,
-    split_segments: int = 0,
     operation_id: str | None = None,
 ) -> str:
     """Combined Maps→GPX + POI enrichment pipeline for Easy mode (primary + optional alternates).
@@ -372,10 +367,6 @@ def easy_generate(
     *extras_multiline*: optional extra Google Maps URLs, one per line (same semantics as desktop
     Easy tab). Alternate routes yield ``-full-NN.gpx`` files; deviations vs primary yield
     ``-detour-NN.gpx``, each detour enriched for POIs like the primary track.
-
-    *split_segments*: if >= 2, writes a waypoint-only companion ``{stem}-milestones.gpx`` next to
-    each full-route track (primary and ``-full-NN`` alternates); detour fragments are skipped.
-    Track GPX files are unchanged (0 = disabled).
 
     Returns a JSON string:
         {
@@ -492,17 +483,6 @@ def easy_generate(
                         )
                     tracks_to_enrich.append(det_str)
 
-            milestone_paths: list[str] = []
-            ss = int(split_segments)
-            if ss >= 2:
-                for tpath in [track_path, *alternate_full_paths]:
-                    if is_detour_track_path(tpath):
-                        continue
-                    mpath = milestone_sidecar_path(tpath)
-                    add_split_waypoints(tpath, mpath, ss)
-                    milestone_paths.append(mpath)
-                    sys.stderr.write(f"Wrote milestone-only GPX ({ss} wpt): {mpath}\n")
-
             if cancel_event.is_set():
                 sys.stderr.write("Cancelled.\n")
                 return json.dumps({"cancelled": True})
@@ -529,7 +509,6 @@ def easy_generate(
                         "track_index": exc.track_index,
                         "profile_id": profile_id,
                         "output_dir": str(out_dir),
-                        "split_segments": ss,
                         "track_path": track_path,
                         "poi_path": poi_path,
                         "start": start_label,
@@ -537,7 +516,6 @@ def easy_generate(
                         "track_reused": track_reused,
                         "reused_paths": reused_paths,
                         "alternate_full_paths": alternate_full_paths,
-                        "milestone_paths": milestone_paths,
                     }
                 )
 
@@ -571,7 +549,6 @@ def easy_generate(
                     "reused_paths": reused_paths,
                     "alternate_full_paths": alternate_full_paths,
                     "detour_results": detour_results,
-                    "milestone_paths": milestone_paths,
                 }
             )
         finally:

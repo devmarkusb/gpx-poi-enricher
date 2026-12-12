@@ -30,8 +30,6 @@
     <string name="hint_track_name">Track name in GPX</string>
 
     <!-- Easy mode -->
-    <string name="hint_easy_milestones">Track milestones (parts)</string>
-    <string name="helper_easy_milestones">0 = off. N ≥ 2 writes a separate waypoint-only «stem»-milestones.gpx (1/N … N/N) per full route (not detour fragments). Track GPX files stay unchanged.</string>
     <string name="hint_point_radius">Radius (km)</string>
     <string name="helper_point_radius">Blank = use the radius from the selected profile. The GPX base name describes the starting point and stays the same across profiles and radii.</string>
     <string name="btn_generate">Generate GPX</string>
@@ -39,7 +37,6 @@
     <string name="label_generated_files">Generated files</string>
     <string name="label_alternate_full_gpx">Alternate full-route GPX</string>
     <string name="label_detour_poi_outputs">Detour segment POIs</string>
-    <string name="label_milestone_only_gpx">Milestone-only GPX (no track)</string>
     <string name="snackbar_export_downloads_failed">Could not copy GPX files to Downloads. Paths below point to the app folder.</string>
     <string name="msg_storage_permission_for_downloads">Allow access to storage so GPX files can be saved to your Downloads folder (GpxPoiEnricher).</string>
     <string name="msg_storage_permission_denied">Without storage permission, GPX files stay in a hidden app folder. You can allow access in Settings and run again.</string>
