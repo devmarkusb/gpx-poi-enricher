@@ -36,6 +36,11 @@ def safe_filename_component(label: str) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", label).strip(". ")
 
 
+def poi_output_basename(stem: str, profile_id: str) -> str:
+    """Name a POI GPX after its source and search profile."""
+    return f"{stem}-{profile_id}.gpx"
+
+
 def _trim_label(text: str, limit: int = _MAX_LABEL_LEN) -> str:
     """Cut *text* to *limit* characters, preferring a word boundary."""
     if len(text) <= limit:

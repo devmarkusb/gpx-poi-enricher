@@ -29,10 +29,10 @@ from gpx_poi_enricher.maps_to_gpx_cli import (
     _write_gpx_segments,
     apply_route_defaults,
     parse_waypoints_from_url,
-    preview_route_names_from_url,
     route_names_from_waypoints,
     shorten_label,
 )
+from gpx_poi_enricher.naming import poi_output_basename, safe_filename_component
 from gpx_poi_enricher.poi_catalog import catalog_to_json, save_catalog_entry
 from gpx_poi_enricher.profiles import (
     delete_user_profile,
@@ -340,16 +340,13 @@ def maps_to_gpx(url: str, output_path: str, mode: str, track_name: str, log_call
             session.close()
 
 
-def preview_route_names(url: str, log_callback) -> str:
-    """Parse + geocode a Maps URL and return suggested track/filename labels (no routing)."""
-    with _stderr_lock:
-        old = sys.stderr
-        sys.stderr = _LogStream(log_callback)
-        try:
-            return json.dumps(preview_route_names_from_url(url))
-        finally:
-            sys.stderr.flush()
-            sys.stderr = old
+def track_poi_basename(input_name: str, profile_id: str) -> str:
+    """Name a POI result from the source document's display name."""
+    stem = safe_filename_component(pathlib.PurePath(input_name).stem) or "track"
+    # Keep the profile suffix intact when a source name is near the filesystem limit.
+    max_stem_bytes = 255 - len(poi_output_basename("", profile_id).encode())
+    stem = stem.encode()[:max_stem_bytes].decode(errors="ignore")
+    return poi_output_basename(stem, profile_id)
 
 
 # ── Easy mode helpers ─────────────────────────────────────────────────────────
@@ -418,7 +415,7 @@ def easy_generate(
             )
             out_dir = pathlib.Path(output_dir)
             track_path = str(out_dir / f"{base_name}.gpx")
-            poi_path = str(out_dir / f"{base_name}-{profile_id}.gpx")
+            poi_path = str(out_dir / poi_output_basename(base_name, profile_id))
 
             track_reused = False
             reused_paths: list[str] = []
@@ -575,12 +572,14 @@ def easy_resume_enrichment(
         try:
             primary_stem = pathlib.Path(tracks_to_enrich[0]).stem
             track_path = tracks_to_enrich[0]
-            poi_path = str(out_dir / f"{primary_stem}-{profile_id}.gpx")
+            poi_path = str(out_dir / poi_output_basename(primary_stem, profile_id))
             detour_results: list[dict] = []
             primary_poi_count = 0
             prior_pairs = []
             for completed_track in tracks_to_enrich[: int(start_at)]:
-                completed_poi = out_dir / f"{pathlib.Path(completed_track).stem}-{profile_id}.gpx"
+                completed_poi = out_dir / poi_output_basename(
+                    pathlib.Path(completed_track).stem, profile_id
+                )
                 if completed_poi.is_file():
                     root = ET.parse(completed_poi).getroot()
                     prior_pairs.append((str(completed_poi), len(root.findall(f"{{{GPX_NS}}}wpt"))))

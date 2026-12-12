@@ -41,6 +41,7 @@ object GpxDownloadsExporter {
      * Copies [source] into public Downloads under [FOLDER_NAME].
      * @return [displayPath] for the name actually used.
      */
+    @Synchronized
     fun exportFile(
         context: Context,
         source: File,

@@ -13,9 +13,10 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.snackbar.Snackbar
 import com.gpxpoienricher.MainActivity
+import com.gpxpoienricher.R
 import com.gpxpoienricher.data.GuiStatePreferences
 import com.gpxpoienricher.databinding.FragmentEnricherBinding
-import com.gpxpoienricher.R
+import com.gpxpoienricher.io.DownloadsPermission
 
 class EnricherFragment : Fragment() {
 
@@ -36,15 +37,7 @@ class EnricherFragment : Fragment() {
         }
     }
 
-    private val createOutput = registerForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
-        uri?.let {
-            requireContext().contentResolver.takePersistableUriPermission(
-                it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-            viewModel.setOutputFile(it)
-        }
-    }
+    private val downloadsPermission = DownloadsPermission(this)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentEnricherBinding.inflate(inflater, container, false)
@@ -66,9 +59,6 @@ class EnricherFragment : Fragment() {
         GuiStatePreferences.readEnricherInputUri(ctx)?.let { s ->
             runCatching { Uri.parse(s) }.getOrNull()?.let { viewModel.setInputFile(it) }
         }
-        GuiStatePreferences.readEnricherOutputUri(ctx)?.let { s ->
-            runCatching { Uri.parse(s) }.getOrNull()?.let { viewModel.setOutputFile(it) }
-        }
 
         viewModel.profiles.observe(viewLifecycleOwner) { profiles ->
             val keepId = viewModel.profileIdAtSpinnerIndex(binding.profileSpinner.selectedItemPosition)
@@ -89,10 +79,6 @@ class EnricherFragment : Fragment() {
 
         viewModel.inputName.observe(viewLifecycleOwner) { name ->
             binding.inputFileName.text = name ?: "No file selected"
-        }
-
-        viewModel.outputName.observe(viewLifecycleOwner) { name ->
-            binding.outputFileName.text = name ?: "No file selected"
         }
 
         viewModel.isRunning.observe(viewLifecycleOwner) { running ->
@@ -143,23 +129,16 @@ class EnricherFragment : Fragment() {
             openInput.launch(arrayOf("application/gpx+xml", "*/*"))
         }
 
-        binding.btnBrowseOutput.setOnClickListener {
-            createOutput.launch("output.gpx")
-        }
-
         binding.btnRun.setOnClickListener {
             val maxKm = binding.editMaxKm.text?.toString()?.toDoubleOrNull()
             val sampleKm = binding.editSampleKm.text?.toString()?.toDoubleOrNull()
-            cancelRequested = false
+            val profileIndex = binding.profileSpinner.selectedItemPosition
             val pointMode = binding.radioPointSearch.isChecked
             val pointInput = binding.editPointInput.text?.toString().orEmpty()
-            viewModel.run(
-                binding.profileSpinner.selectedItemPosition,
-                maxKm,
-                sampleKm,
-                pointMode,
-                pointInput,
-            )
+            downloadsPermission.run {
+                cancelRequested = false
+                viewModel.run(profileIndex, maxKm, sampleKm, pointMode, pointInput)
+            }
         }
 
         binding.searchModeGroup.setOnCheckedChangeListener { _, _ -> updateSearchMode() }
@@ -182,7 +161,6 @@ class EnricherFragment : Fragment() {
             GuiStatePreferences.writeEnricher(
                 ctx,
                 viewModel.snapshotInputUri()?.toString(),
-                viewModel.snapshotOutputUri()?.toString(),
                 viewModel.profileIdAtSpinnerIndex(b.profileSpinner.selectedItemPosition),
                 b.editMaxKm.text?.toString() ?: "",
                 b.editSampleKm.text?.toString() ?: "",

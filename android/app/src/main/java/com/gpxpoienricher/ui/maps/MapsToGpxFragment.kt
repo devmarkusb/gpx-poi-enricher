@@ -1,16 +1,15 @@
 package com.gpxpoienricher.ui.maps
 
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.snackbar.Snackbar
 import com.gpxpoienricher.data.GuiStatePreferences
 import com.gpxpoienricher.databinding.FragmentMapsToGpxBinding
+import com.gpxpoienricher.io.DownloadsPermission
 
 class MapsToGpxFragment : Fragment() {
 
@@ -18,15 +17,7 @@ class MapsToGpxFragment : Fragment() {
     private val binding get() = _binding!!
     private val viewModel: MapsToGpxViewModel by viewModels()
 
-    private val createOutput = registerForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
-        uri?.let {
-            requireContext().contentResolver.takePersistableUriPermission(
-                it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-            viewModel.setOutputFile(it)
-        }
-    }
+    private val downloadsPermission = DownloadsPermission(this)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMapsToGpxBinding.inflate(inflater, container, false)
@@ -43,13 +34,6 @@ class MapsToGpxFragment : Fragment() {
             "cycling" -> binding.radioGroupMode.check(binding.radioCycling.id)
             "walking" -> binding.radioGroupMode.check(binding.radioWalking.id)
             else -> binding.radioGroupMode.check(binding.radioDriving.id)
-        }
-        GuiStatePreferences.readMapsOutputUri(ctx)?.let { s ->
-            runCatching { Uri.parse(s) }.getOrNull()?.let { viewModel.setOutputFile(it) }
-        }
-
-        viewModel.outputName.observe(viewLifecycleOwner) { name ->
-            binding.outputFileName.text = name ?: "No file selected"
         }
 
         viewModel.appliedTrackName.observe(viewLifecycleOwner) { name ->
@@ -81,13 +65,6 @@ class MapsToGpxFragment : Fragment() {
             }
         }
 
-        binding.btnBrowseOutput.setOnClickListener {
-            val url = binding.editUrl.text?.toString().orEmpty()
-            viewModel.previewOutputBasename(url) { suggested ->
-                createOutput.launch(suggested)
-            }
-        }
-
         binding.btnRun.setOnClickListener {
             val url = binding.editUrl.text?.toString() ?: ""
             val mode = when (binding.radioGroupMode.checkedRadioButtonId) {
@@ -97,7 +74,7 @@ class MapsToGpxFragment : Fragment() {
             }
             val trackName = binding.editTrackName.text?.toString()?.takeIf { it.isNotBlank() }
                 ?: MapsToGpxViewModel.DEFAULT_TRACK_NAME
-            viewModel.run(url, mode, trackName)
+            downloadsPermission.run { viewModel.run(url, mode, trackName) }
         }
 
         binding.btnCancel.setOnClickListener { viewModel.cancel() }
@@ -116,7 +93,6 @@ class MapsToGpxFragment : Fragment() {
                 b.editUrl.text?.toString() ?: "",
                 mode,
                 b.editTrackName.text?.toString() ?: MapsToGpxViewModel.DEFAULT_TRACK_NAME,
-                viewModel.snapshotOutputUri()?.toString(),
             )
         }
         super.onStop()

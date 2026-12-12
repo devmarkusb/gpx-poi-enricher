@@ -1,34 +1,26 @@
 package com.gpxpoienricher.ui.maps
 
 import android.app.Application
-import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.chaquo.python.Python
 import com.gpxpoienricher.LogCallback
-import com.gpxpoienricher.io.documentName
+import com.gpxpoienricher.io.GpxDownloadsExporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ensureActive
 import java.io.File
 
 class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val DEFAULT_TRACK_NAME = "Route"
-        const val DEFAULT_OUTPUT_BASENAME = "route.gpx"
     }
-
-    private val _outputUri = MutableLiveData<Uri?>()
-    val outputUri: LiveData<Uri?> = _outputUri
-
-    private val _outputName = MutableLiveData<String?>()
-    val outputName: LiveData<String?> = _outputName
 
     private val _appliedTrackName = MutableLiveData<String?>()
     val appliedTrackName: LiveData<String?> = _appliedTrackName
@@ -44,37 +36,9 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
 
     private var job: Job? = null
 
-    fun setOutputFile(uri: Uri) {
-        val name = fileName(uri)
-        _outputUri.value = uri.takeIf { name != null }
-        _outputName.value = name
-    }
-
-    fun previewOutputBasename(url: String, onReady: (String) -> Unit) {
-        val trimmed = url.trim()
-        if (trimmed.isBlank()) {
-            onReady(DEFAULT_OUTPUT_BASENAME)
-            return
-        }
-        viewModelScope.launch {
-            val suggested = withContext(Dispatchers.IO) {
-                runCatching {
-                    val json = Python.getInstance().getModule("gpx_bridge").callAttr(
-                        "preview_route_names",
-                        trimmed,
-                        LogCallback { },
-                    ).toString()
-                    org.json.JSONObject(json).getString("output_basename")
-                }.getOrDefault(DEFAULT_OUTPUT_BASENAME)
-            }
-            onReady(suggested)
-        }
-    }
-
     fun run(url: String, mode: String, trackName: String) {
         if (job?.isCompleted == false) return
         if (url.isBlank()) { _snackbar.value = "Enter a Google Maps URL"; return }
-        val outputUri = _outputUri.value ?: run { _snackbar.value = "Select an output file"; return }
 
         job = viewModelScope.launch {
             _isRunning.value = true
@@ -95,15 +59,15 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
                             LogCallback(::log),
                         ).toString()
                         ensureActive()
-                        ctx.contentResolver.openOutputStream(outputUri, "wt")!!.use { output ->
-                            outTmp.inputStream().use { it.copyTo(output) }
-                        }
                         val obj = org.json.JSONObject(resultJson)
+                        val path = GpxDownloadsExporter.exportFile(
+                            ctx, outTmp, obj.getString("output_basename"),
+                        )
                         if (isDefaultTrackName(trackName)) {
                             _appliedTrackName.postValue(obj.getString("track_name"))
                         }
-                        log("Done!")
-                        _snackbar.postValue("Saved to output file.")
+                        log("Saved to $path")
+                        _snackbar.postValue("Saved to $path")
                     } finally {
                         outTmp.delete()
                     }
@@ -122,13 +86,8 @@ class MapsToGpxViewModel(app: Application) : AndroidViewModel(app) {
     fun cancel() { job?.cancel() }
     fun clearSnackbar() { _snackbar.value = null }
 
-    fun snapshotOutputUri(): Uri? = _outputUri.value
-
     private fun isDefaultTrackName(name: String): Boolean {
         val trimmed = name.trim()
         return trimmed.isEmpty() || trimmed == DEFAULT_TRACK_NAME
     }
-
-    private fun fileName(uri: Uri): String? =
-        documentName(getApplication<Application>().contentResolver, uri)
 }

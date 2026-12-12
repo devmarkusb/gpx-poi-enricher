@@ -440,8 +440,16 @@ def test_android_resume_keeps_counts_from_completed_tracks(bridge, monkeypatch, 
     assert result["detour_results"][0]["poi_count"] == 5
 
 
+def test_android_track_poi_basename_keeps_profile_suffix(bridge):
+    assert (
+        bridge.track_poi_basename("Spring ride.v2.GPX", "camping") == "Spring ride.v2-camping.gpx"
+    )
+    name = bridge.track_poi_basename("å" * 123 + ".gpx", "camping")
+    assert name == "å" * 121 + "-camping.gpx"
+
+
 @pytest.mark.parametrize("operation", ["easy", "maps"])
-def test_android_routing_closes_its_http_session(bridge, monkeypatch, tmp_path, operation):
+def test_android_routing_names_output_and_closes_session(bridge, monkeypatch, tmp_path, operation):
     from unittest.mock import Mock
 
     _stub_routes(bridge, monkeypatch)
@@ -450,7 +458,15 @@ def test_android_routing_closes_its_http_session(bridge, monkeypatch, tmp_path, 
     session = Mock()
     monkeypatch.setattr(bridge.requests, "Session", lambda: session)
     if operation == "easy":
-        bridge.easy_generate("primary", "", "camping", "profiles", str(tmp_path), _SilentLog())
+        result = json.loads(
+            bridge.easy_generate("primary", "", "camping", "profiles", str(tmp_path), _SilentLog())
+        )
+        assert pathlib.Path(result["track_path"]).name == "Start-Finish.gpx"
     else:
-        bridge.maps_to_gpx("primary", str(tmp_path / "out.gpx"), "driving", "Track", _SilentLog())
+        result = json.loads(
+            bridge.maps_to_gpx(
+                "primary", str(tmp_path / "out.gpx"), "driving", "Track", _SilentLog()
+            )
+        )
+        assert result["output_basename"] == "Start-Finish.gpx"
     session.close.assert_called_once()

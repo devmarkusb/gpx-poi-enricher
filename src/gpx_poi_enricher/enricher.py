@@ -36,7 +36,7 @@ from .gpx_utils import (
     sample_track_by_distance,
 )
 from .location import resolve_point_input
-from .naming import point_output_stem
+from .naming import poi_output_basename, point_output_stem
 from .overpass import build_overpass_queries, extract_candidates, query_overpass
 from .poi_identity import CandidateKey, candidate_key, osm_identity, osm_identity_from_url
 from .profiles import SearchProfile, load_profile, profile_to_mapping, validate_search_defaults
@@ -458,7 +458,7 @@ def enrich_point_file_named(
         point = resolve_point_input(location, session=session)
         items = enrich_point(point, profile, **{**kwargs, "http_session": session})
         stem, source = point_output_stem(point, session=session)
-        out_path = pathlib.Path(output_dir) / f"{stem}-{profile_id}.gpx"
+        out_path = pathlib.Path(output_dir) / poi_output_basename(stem, profile_id)
         outp = _write_point_gpx(items, profile, out_path)
     finally:
         if own_session:
@@ -614,7 +614,7 @@ def enrich_tracks_to_poi_gpx(
         if i < start_at:
             continue
         stem = pathlib.Path(tpath).stem
-        poi_path = str(out_dir / f"{stem}-{profile_id}.gpx")
+        poi_path = str(out_dir / poi_output_basename(stem, profile_id))
         do_resume = has_checkpoint(poi_path)
         early_cancel = None if stem == primary_stem else False
         label = "Resuming" if do_resume else "Enriching"

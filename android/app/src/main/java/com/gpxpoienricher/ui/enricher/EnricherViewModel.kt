@@ -9,14 +9,16 @@ import androidx.lifecycle.viewModelScope
 import com.chaquo.python.Python
 import com.gpxpoienricher.GpxApp
 import com.gpxpoienricher.LogCallback
-import com.gpxpoienricher.io.documentName
 import com.gpxpoienricher.data.ProfileInfo
+import com.gpxpoienricher.io.GpxDownloadsExporter
+import com.gpxpoienricher.io.documentName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -26,7 +28,7 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
         val inputWorkPath: String,
         val outputWorkPath: String,
         val profileId: String,
-        val outputUri: Uri,
+        val outputBasename: String,
         val maxKm: Double?,
         val sampleKm: Double?,
         val message: String,
@@ -40,12 +42,6 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _inputName = MutableLiveData<String?>()
     val inputName: LiveData<String?> = _inputName
-
-    private val _outputUri = MutableLiveData<Uri?>()
-    val outputUri: LiveData<Uri?> = _outputUri
-
-    private val _outputName = MutableLiveData<String?>()
-    val outputName: LiveData<String?> = _outputName
 
     private val _isRunning = MutableLiveData(false)
     val isRunning: LiveData<Boolean> = _isRunning
@@ -85,15 +81,6 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
         _canResume.value = false
     }
 
-    fun setOutputFile(uri: Uri) {
-        if (_outputUri.value == uri) return
-        val name = fileName(uri)
-        _outputUri.value = uri.takeIf { name != null }
-        _outputName.value = name
-        resumeState = null
-        _canResume.value = false
-    }
-
     fun run(
         profileIndex: Int,
         maxKm: Double?,
@@ -113,8 +100,8 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
 
         val profile = _profiles.value?.getOrNull(profileIndex)
             ?: run { _snackbar.value = "No profile selected"; return }
-        val outputUri = _outputUri.value ?: run { _snackbar.value = "Select an output file"; return }
-        val inputUri = if (pointMode) null else _inputUri.value
+        val inputUri = _inputUri.value
+        val inputName = _inputName.value.orEmpty()
         if (!pointMode && inputUri == null) {
             _snackbar.value = "Select an input GPX file"
             return
@@ -137,12 +124,14 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     if (pointMode) {
-                        runPointEnrichment(profile.id, pointInput.trim(), outputUri, maxKm, ::log, runId)
+                        runPointEnrichment(profile.id, pointInput.trim(), maxKm, ::log, runId)
                     } else {
+                        val outputBasename = Python.getInstance().getModule("gpx_bridge")
+                            .callAttr("track_poi_basename", inputName, profile.id).toString()
                         runEnrichment(
                             profile.id,
                             inputUri!!,
-                            outputUri,
+                            outputBasename,
                             maxKm,
                             sampleKm,
                             resume = false,
@@ -182,7 +171,7 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
                     runEnrichment(
                         state.profileId,
                         Uri.fromFile(File(state.inputWorkPath)),
-                        state.outputUri,
+                        state.outputBasename,
                         state.maxKm,
                         state.sampleKm,
                         resume = true,
@@ -207,7 +196,7 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
     private fun runEnrichment(
         profileId: String,
         inputUri: Uri,
-        outputUri: Uri,
+        outputBasename: String,
         maxKm: Double?,
         sampleKm: Double?,
         resume: Boolean,
@@ -251,7 +240,7 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
                 inputWorkPath = inWork.absolutePath,
                 outputWorkPath = outWork.absolutePath,
                 profileId = profileId,
-                outputUri = outputUri,
+                outputBasename = outputBasename,
                 maxKm = maxKm,
                 sampleKm = sampleKm,
                 message = obj.optString("message", "Enrichment interrupted."),
@@ -263,48 +252,50 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        val count = obj.getInt("poi_count")
-        ctx.contentResolver.openOutputStream(outputUri, "wt")!!.use { output ->
-            outWork.inputStream().use { it.copyTo(output) }
-        }
-        inWork.delete()
-        outWork.delete()
         resumeState = null
         _canResume.postValue(false)
-        log("Done! Wrote $count waypoints.")
-        _snackbar.postValue("Done! Found $count POIs.")
+        try {
+            saveResult(outWork, outputBasename, obj.getInt("poi_count"), log)
+        } finally {
+            inWork.delete()
+            outWork.delete()
+        }
     }
 
     private fun runPointEnrichment(
         profileId: String,
         location: String,
-        outputUri: Uri,
         maxKm: Double?,
         log: (String) -> Unit,
         operationId: String,
     ) {
         val ctx = getApplication<Application>()
-        val workDir = GpxApp.gpxWorkDir().apply { mkdirs() }
-        val outWork = File(workDir, "point-out-${workTag(location, profileId)}-$operationId.gpx")
-        val resultJson = Python.getInstance().getModule("gpx_bridge").callAttr(
-            "enrich_point",
-            location,
-            outWork.absolutePath,
-            profileId,
-            GpxApp.extractProfiles().absolutePath,
-            maxKm,
-            LogCallback(log),
-            operationId,
-        ).toString()
+        val outputDir = Files.createTempDirectory(ctx.cacheDir.toPath(), "point-").toFile()
+        try {
+            val resultJson = Python.getInstance().getModule("gpx_bridge").callAttr(
+                "easy_generate_point",
+                location,
+                profileId,
+                GpxApp.extractProfiles().absolutePath,
+                outputDir.absolutePath,
+                LogCallback(log),
+                maxKm,
+                operationId,
+            ).toString()
 
-        val obj = org.json.JSONObject(resultJson)
-        val count = obj.getInt("poi_count")
-        ctx.contentResolver.openOutputStream(outputUri, "wt")!!.use { output ->
-            outWork.inputStream().use { it.copyTo(output) }
+            val obj = org.json.JSONObject(resultJson)
+            if (obj.optBoolean("cancelled", false)) return
+            val output = File(obj.getString("poi_path"))
+            saveResult(output, output.name, obj.getInt("poi_count"), log)
+        } finally {
+            outputDir.deleteRecursively()
         }
-        outWork.delete()
-        log("Done! Wrote $count waypoints.")
-        _snackbar.postValue("Done! Found $count POIs.")
+    }
+
+    private fun saveResult(output: File, basename: String, count: Int, log: (String) -> Unit) {
+        val path = GpxDownloadsExporter.exportFile(getApplication<Application>(), output, basename)
+        log("Wrote $count waypoints. Saved to $path")
+        _snackbar.postValue("Found $count POIs. Saved to $path")
     }
 
     private fun workTag(inputUri: Uri, profileId: String): String {
@@ -339,8 +330,6 @@ class EnricherViewModel(app: Application) : AndroidViewModel(app) {
     fun profileIdAtSpinnerIndex(index: Int): String? = _profiles.value?.getOrNull(index)?.id
 
     fun snapshotInputUri(): Uri? = _inputUri.value
-
-    fun snapshotOutputUri(): Uri? = _outputUri.value
 
     private fun fileName(uri: Uri): String? =
         documentName(getApplication<Application>().contentResolver, uri)
