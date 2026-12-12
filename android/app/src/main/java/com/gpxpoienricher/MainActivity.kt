@@ -86,7 +86,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch {
                     monetization.toastMessages.collect { msg ->
-                        Snackbar.make(binding.root, msg, Snackbar.LENGTH_LONG).show()
+                        val snackbar = Snackbar.make(binding.root, msg.text, Snackbar.LENGTH_LONG)
+                        if (msg.retryCheckout) {
+                            snackbar.setAction(R.string.retry_checkout) { monetization.launchRemoveAdsFlow(this@MainActivity) }
+                        }
+                        snackbar.show()
                     }
                 }
             }
@@ -169,7 +173,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val adFree = (application as GpxApp).monetization.adFree.value
-        menu.findItem(R.id.action_remove_ads)?.isVisible = !adFree
+        menu.findItem(R.id.action_remove_ads)?.apply {
+            isVisible = !adFree
+            val price = (application as GpxApp).monetization.formattedPrice
+            title = if (price == null) getString(R.string.menu_remove_ads) else getString(R.string.remove_ads_price, price)
+        }
         menu.findItem(R.id.action_privacy_options)?.isVisible = ConsentHelper.privacyOptionsRequired(this)
         return super.onPrepareOptionsMenu(menu)
     }
