@@ -3,6 +3,17 @@
 # https://pre-commit.com/
 minimum_pre_commit_version: '4.0.0'
 repos:
+  # Strip AI co-author trailers (Cursor/Grok Build, Claude Code) before the
+  # commit-msg checks below. Uses the machine-level hook from git
+  # init.templateDir; skips silently on machines that do not have it.
+  - repo: local
+    hooks:
+      - id: strip-ai-coauthors
+        name: strip AI co-author trailers
+        language: system
+        entry: sh -c '[ -x "$HOME/.git-templates/hooks/commit-msg" ] && "$HOME/.git-templates/hooks/commit-msg" "$1" || true' strip-ai-coauthors
+        stages: [commit-msg]
+
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.4.0
     hooks:
