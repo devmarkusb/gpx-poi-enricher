@@ -109,3 +109,33 @@ def test_new_library_and_permission_fail_until_accepted(repo: Path) -> None:
 def test_wrong_answer_fails(repo: Path) -> None:
     write_csv(repo, {**ANSWERS, ("PSL_DATA_TYPES_IDENTIFIERS", "PSL_DEVICE_ID"): ""})
     assert len(play.check(repo)[0]) == 1
+
+
+def test_collected_only_type_must_not_be_shared(repo: Path) -> None:
+    path = repo / "android/play/declarations.json"
+    reviewed = json.loads(path.read_text("utf-8"))
+    reviewed["data_safety"]["collected_only"] = {
+        "PSL_PRECISE_LOCATION": {
+            "purposes": ["PSL_APP_FUNCTIONALITY"],
+            "optional": True,
+        }
+    }
+    path.write_text(json.dumps(reviewed), "utf-8")
+    usage = "PSL_DATA_USAGE_RESPONSES:PSL_PRECISE_LOCATION:"
+    sharing = f"{usage}PSL_DATA_USAGE_COLLECTION_AND_SHARING"
+    answers = {
+        **ANSWERS,
+        ("PSL_DATA_TYPES_LOCATION", "PSL_PRECISE_LOCATION"): "TRUE",
+        (sharing, "PSL_DATA_USAGE_ONLY_COLLECTED"): "TRUE",
+        (f"{usage}PSL_DATA_USAGE_EPHEMERAL", ""): "FALSE",
+        (
+            f"{usage}DATA_USAGE_USER_CONTROL",
+            "PSL_DATA_USAGE_USER_CONTROL_OPTIONAL",
+        ): "TRUE",
+        (f"{usage}DATA_USAGE_COLLECTION_PURPOSE", "PSL_APP_FUNCTIONALITY"): "TRUE",
+    }
+    write_csv(repo, answers)
+    assert play.check(repo)[0] == []
+
+    write_csv(repo, {**answers, (sharing, "PSL_DATA_USAGE_ONLY_SHARED"): "TRUE"})
+    assert len(play.check(repo)[0]) == 1

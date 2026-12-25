@@ -30,6 +30,20 @@
       "PSL_ADVERTISING",
       "PSL_ANALYTICS",
       "PSL_FRAUD_PREVENTION_SECURITY"
-    ]
+    ],
+    "collected_only": {
+      "PSL_IN_APP_SEARCH_HISTORY": {
+        "purposes": [
+          "PSL_APP_FUNCTIONALITY"
+        ],
+        "optional": true
+      },
+      "PSL_USER_GENERATED_CONTENT": {
+        "purposes": [
+          "PSL_APP_FUNCTIONALITY"
+        ],
+        "optional": false
+      }
+    }
   }
 }
