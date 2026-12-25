@@ -207,4 +207,33 @@ platform :android do
       **(rs && !rs.empty? ? { release_status: rs } : {}),
     )
   end
+
+  # Data safety form: uploads android/play/data_safety.csv, overwriting the answers in Play Console.
+  # validate_only:true checks the file without credentials or network access.
+  lane :upload_data_safety do |options|
+    script = File.expand_path("../scripts/play_declarations.py", ANDROID_DIR)
+    sh("python3", script, "check", "--require-csv")
+    next if options[:validate_only].to_s == "true"
+
+    json = ENV["PLAY_SERVICE_ACCOUNT_JSON"].to_s
+    json_path = File.join(ANDROID_DIR, "play-console-service-account.json")
+    json = File.read(json_path) if json.empty? && File.exist?(json_path)
+    if json.empty?
+      UI.user_error!("Set PLAY_SERVICE_ACCOUNT_JSON or place play-console-service-account.json in android/")
+    end
+
+    require "supply"
+    require "supply/client"
+    package_name = CredentialsManager::AppfileConfig.try_fetch_value(:package_name)
+    service = Supply::Client.make_from_config(params: { json_key_data: json, timeout: 300 }).client
+    request = Google::Apis::AndroidpublisherV3::SafetyLabelsUpdateRequest.new(
+      safety_labels: File.read(File.join(ANDROID_DIR, "play", "data_safety.csv"), encoding: "UTF-8"),
+    )
+    begin
+      service.data_application_safety(package_name, request)
+    rescue Google::Apis::Error => e
+      UI.user_error!("Google Play rejected the Data safety form: #{e.message}\n#{e.body}")
+    end
+    UI.success("Uploaded the Data safety form for #{package_name}. Check Publishing overview in Play Console.")
+  end
 end

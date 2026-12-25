@@ -1,0 +1,35 @@
+{
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.WRITE_EXTERNAL_STORAGE"
+  ],
+  "dependencies": [
+    "libs.androidx.appcompat",
+    "libs.androidx.constraintlayout",
+    "libs.androidx.core.ktx",
+    "libs.kotlinx.coroutines.android",
+    "libs.lifecycle.livedata.ktx",
+    "libs.lifecycle.runtime.ktx",
+    "libs.lifecycle.viewmodel.ktx",
+    "libs.material",
+    "libs.navigation.fragment.ktx",
+    "libs.navigation.ui.ktx",
+    "libs.play.billing.ktx",
+    "libs.play.services.ads",
+    "libs.user.messaging.platform"
+  ],
+  "data_safety": {
+    "data_types": [
+      "PSL_APPROX_LOCATION",
+      "PSL_CRASH_LOGS",
+      "PSL_DEVICE_ID",
+      "PSL_PERFORMANCE_DIAGNOSTICS",
+      "PSL_USER_INTERACTION"
+    ],
+    "purposes": [
+      "PSL_ADVERTISING",
+      "PSL_ANALYTICS",
+      "PSL_FRAUD_PREVENTION_SECURITY"
+    ]
+  }
+}

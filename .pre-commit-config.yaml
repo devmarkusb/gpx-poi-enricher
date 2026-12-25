@@ -31,6 +31,7 @@ repos:
     -   id: check-symlinks
     -   id: check-yaml
     -   id: end-of-file-fixer
+        exclude: ^android/play/data_safety\.csv$
     -   id: mixed-line-ending
     -   id: trailing-whitespace
 
@@ -46,7 +47,7 @@ repos:
     rev: v2.4.2
     hooks:
       - id: codespell
-        exclude: ^android/Gemfile\.lock$
+        exclude: ^(android/Gemfile\.lock|android/play/data_safety\.csv)$
 
     # Python linting and formatting
   - repo: https://github.com/astral-sh/ruff-pre-commit
