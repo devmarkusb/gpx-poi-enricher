@@ -8,6 +8,14 @@ These files keep the two in step.
 | `data_safety.csv` | The Data safety form, exported from Play Console and uploaded from here |
 | `declarations.json` | Reviewed permissions and libraries, plus the answers the CSV must contain |
 
+## What the app itself sends
+
+In `declarations.json`, `data_types` covers the ad SDKs. `collected_only` covers what the app sends to
+other services at the user's request, which is declared as collected but not shared.
+
+Place names go to Nominatim (`PSL_IN_APP_SEARCH_HISTORY`), and route points go to Overpass
+and OSRM (`PSL_USER_GENERATED_CONTENT`).
+
 ## When CI reports an unreviewed permission or library
 
 1. Look up what the SDK collects in the [Google Play SDK Index](https://play.google.com/sdks).

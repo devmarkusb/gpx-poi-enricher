@@ -120,19 +120,27 @@ def check_answers(answers: Answers, expected: dict) -> list[str]:
         for (question, response), value in answers.items()
         if question.startswith("PSL_DATA_TYPES_") and value == "TRUE"
     }
-    problems += _difference("Data types", set(expected["data_types"]), declared)
+    # Ad SDK data is collected and shared; these types are only collected.
+    collected_only = expected.get("collected_only", {})
+    data_types = [*expected["data_types"], *collected_only]
+    problems += _difference("Data types", set(data_types), declared)
 
-    for data_type in expected["data_types"]:
+    for data_type in data_types:
         prefix = f"PSL_DATA_USAGE_RESPONSES:{data_type}:"
-        purposes = set(expected["purposes"])
+        usage = {"PSL_DATA_USAGE_ONLY_COLLECTED"}
+        if data_type in collected_only:
+            answer = collected_only[data_type]
+            purposes, sharing_purposes = set(answer["purposes"]), set()
+            control = "OPTIONAL" if answer["optional"] else "REQUIRED"
+        else:
+            purposes = sharing_purposes = set(expected["purposes"])
+            usage.add("PSL_DATA_USAGE_ONLY_SHARED")
+            control = "REQUIRED"
         for question, wanted in (
-            (
-                "PSL_DATA_USAGE_COLLECTION_AND_SHARING",
-                {"PSL_DATA_USAGE_ONLY_COLLECTED", "PSL_DATA_USAGE_ONLY_SHARED"},
-            ),
-            ("DATA_USAGE_USER_CONTROL", {"PSL_DATA_USAGE_USER_CONTROL_REQUIRED"}),
+            ("PSL_DATA_USAGE_COLLECTION_AND_SHARING", usage),
+            ("DATA_USAGE_USER_CONTROL", {f"PSL_DATA_USAGE_USER_CONTROL_{control}"}),
             ("DATA_USAGE_COLLECTION_PURPOSE", purposes),
-            ("DATA_USAGE_SHARING_PURPOSE", purposes),
+            ("DATA_USAGE_SHARING_PURPOSE", sharing_purposes),
         ):
             problems += _difference(
                 f"{data_type} {question}",
