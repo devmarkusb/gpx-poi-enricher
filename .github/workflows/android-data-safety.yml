@@ -1,0 +1,46 @@
+name: Android data safety
+
+# Uploads android/play/data_safety.csv to Google Play. See android/play/README.md.
+# Required secret: PLAY_SERVICE_ACCOUNT_JSON (shared with android-play.yml).
+
+on:
+  push:
+    branches: [main]
+    paths: [android/play/data_safety.csv]
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Check the CSV without uploading it
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-data-safety
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main' || inputs.validate_only
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler: "2.5.23"
+          bundler-cache: true
+          working-directory: android
+
+      - name: Upload Data safety form
+        working-directory: android
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VALIDATE_ONLY: ${{ inputs.validate_only || false }}
+        run: bundle exec fastlane upload_data_safety "validate_only:$VALIDATE_ONLY"

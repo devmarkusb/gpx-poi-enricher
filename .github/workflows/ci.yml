@@ -111,6 +111,15 @@ jobs:
             validate_range "$PUSH_BEFORE" "$PUSH_AFTER"
           fi
 
+  play-declarations:
+    name: Google Play declarations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check permissions, libraries and Data safety answers
+        run: python3 scripts/play_declarations.py check
+
   android:
     name: Android build and Fastlane dependencies
     runs-on: ubuntu-latest
