@@ -16,8 +16,10 @@ jobs:
       actions: read
       contents: write
     outputs:
-      released: ${{ steps.sr.outputs.tag != '' }}
-      release_tag: ${{ steps.sr.outputs.tag }}
+      # semantic-release writes its own `tag` output even when it releases nothing,
+      # so use an output that only this step sets.
+      released: ${{ steps.sr.outputs.new_release_tag != '' }}
+      release_tag: ${{ steps.sr.outputs.new_release_tag }}
     steps:
       - name: Require CI success for this push
         timeout-minutes: 30
@@ -123,7 +125,7 @@ jobs:
             fi
           fi
 
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "new_release_tag=$tag" >> "$GITHUB_OUTPUT"
 
   android-play:
     name: Build and publish Android
