@@ -58,7 +58,7 @@ val removeAdsProductId = loadOptionalLocalProperty("removeAdsInappProductId") ?:
 
 android {
     namespace = "com.gpxpoienricher"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // Play Store application id (Kotlin sources remain under `namespace` above).
